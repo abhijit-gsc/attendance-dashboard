@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Attendance Compliance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0F1F3D;--navy2:#162544;--navy3:#1D2F52;
+  --blue:#1E40AF;--blue2:#2563EB;--blue-light:#EFF6FF;
+  --green:#059669;--green-light:#ECFDF5;--green2:#10B981;
+  --red:#DC2626;--red-light:#FEF2F2;--red2:#EF4444;
+  --amber:#D97706;--amber-light:#FFFBEB;
+  --slate:#64748B;--slate2:#94A3B8;--slate3:#CBD5E1;
+  --bg:#F1F5F9;--surface:#FFFFFF;--surface2:#F8FAFC;
+  --border:#E2E8F0;--text:#0F172A;--text2:#334155;--text3:#64748B;
+  --radius:10px;--radius-lg:14px;--radius-xl:18px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.05);
+  --shadow-md:0 4px 16px rgba(0,0,0,.1),0 1px 4px rgba(0,0,0,.06);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.12),0 2px 8px rgba(0,0,0,.08);
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+a{color:inherit;text-decoration:none}
+button{font-family:'Inter',sans-serif;cursor:pointer}
+
+/* ── SIDEBAR ── */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:220px;background:var(--navy);display:flex;flex-direction:column;z-index:200}
+.sb-logo{padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb-logo h2{font-size:13px;font-weight:700;color:#fff;letter-spacing:.04em;text-transform:uppercase}
+.sb-logo p{font-size:11px;color:rgba(255,255,255,.45);margin-top:2px}
+.sb-nav{flex:1;padding:12px 8px;overflow-y:auto}
+.sb-section{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.3);padding:8px 12px 4px}
+.sb-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:rgba(255,255,255,.65);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;margin-bottom:2px}
+.sb-item:hover,.sb-item.active{background:rgba(255,255,255,.1);color:#fff}
+.sb-item.active{background:var(--blue2)}
+.sb-icon{font-size:15px;width:18px;text-align:center}
+.sb-badge{margin-left:auto;background:var(--red2);color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px}
+
+/* ── MAIN ── */
+.main{margin-left:220px;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── TOP BAR ── */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.topbar-title{font-size:15px;font-weight:600;color:var(--text)}
+.topbar-meta{font-size:12px;color:var(--text3);margin-left:4px}
+.topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:7px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);color:var(--text2);transition:all .15s}
+.btn:hover{background:var(--bg);border-color:var(--slate3)}
+.btn-primary{background:var(--blue2);border-color:var(--blue2);color:#fff}
+.btn-primary:hover{background:var(--blue)}
+.btn-danger{background:var(--red-light);border-color:#FCA5A5;color:var(--red)}
+.btn-success{background:var(--green-light);border-color:#6EE7B7;color:var(--green)}
+.btn-sm{font-size:12px;padding:5px 10px}
+
+/* ── FILTER BAR ── */
+.filter-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:56px;z-index:99}
+.filter-bar label{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-right:-4px}
+select.fsel{font-family:'Inter',sans-serif;font-size:12px;padding:5px 28px 5px 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text2);outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2394A3B8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;cursor:pointer}
+select.fsel:focus{border-color:var(--blue2)}
+
+/* ── PAGE ── */
+.page{padding:24px;display:none}
+.page.active{display:block}
+.page-header{margin-bottom:20px}
+.page-header h1{font-size:20px;font-weight:700;color:var(--text)}
+.page-header p{font-size:13px;color:var(--text3);margin-top:3px}
+
+/* ── UPLOAD ── */
+.upload-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.upload-card{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius-lg);padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s}
+.upload-card:hover,.upload-card.loaded{border-color:var(--blue2);background:var(--blue-light)}
+.upload-card.loaded{border-style:solid}
+.uc-icon{font-size:32px;margin-bottom:12px}
+.uc-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px}
+.uc-sub{font-size:12px;color:var(--text3);line-height:1.5}
+.uc-cols{font-size:11px;color:var(--slate);margin-top:8px;font-family:'DM Mono',monospace}
+.uc-file{font-size:11px;color:var(--green);margin-top:8px;font-weight:600}
+input[type=file]{display:none}
+
+/* ── KPI GRID ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+.kpi-card{background:var(--surface);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--shadow);border:1px solid var(--border);position:relative;overflow:hidden}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi-card.blue::before{background:var(--blue2)}
+.kpi-card.green::before{background:var(--green2)}
+.kpi-card.red::before{background:var(--red2)}
+.kpi-card.amber::before{background:var(--amber)}
+.kpi-card.slate::before{background:var(--slate2)}
+.kpi-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:8px}
+.kpi-val{font-size:28px;font-weight:700;color:var(--text);line-height:1;letter-spacing:-1px}
+.kpi-sub{font-size:11px;color:var(--text3);margin-top:5px}
+.kpi-card.green .kpi-val{color:var(--green)}
+.kpi-card.red .kpi-val{color:var(--red)}
+.kpi-card.amber .kpi-val{color:var(--amber)}
+.kpi-card.blue .kpi-val{color:var(--blue2)}
+
+/* ── CHARTS GRID ── */
+.charts-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:24px}
+.chart-card{background:var(--surface);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow);border:1px solid var(--border)}
+.chart-card.wide{grid-column:span 2}
+.chart-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
+.chart-sub{font-size:11px;color:var(--text3);margin-bottom:16px}
+.chart-wrap{position:relative;height:220px}
+.chart-wrap.tall{height:280px}
+
+/* ── LEADERBOARD ── */
+.leader-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;margin-bottom:6px;background:var(--surface2);border:1px solid var(--border)}
+.leader-rank{font-size:16px;font-weight:700;width:28px;text-align:center}
+.leader-rank.gold{color:#F59E0B}
+.leader-rank.silver{color:#94A3B8}
+.leader-rank.bronze{color:#92400E}
+.leader-info{flex:1}
+.leader-name{font-size:13px;font-weight:600;color:var(--text)}
+.leader-sub{font-size:11px;color:var(--text3)}
+.leader-pct{font-size:15px;font-weight:700}
+.leader-bar{height:5px;background:var(--border);border-radius:3px;margin-top:4px;overflow:hidden}
+.leader-fill{height:100%;border-radius:3px}
+
+/* ── DATA TABLE ── */
+.table-wrap{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
+.table-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.table-title{font-size:13px;font-weight:700;color:var(--text)}
+.search-box{margin-left:auto;font-family:'Inter',sans-serif;font-size:12px;padding:6px 12px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;width:200px}
+.search-box:focus{border-color:var(--blue2)}
+.scroll-x{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:var(--bg);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);padding:9px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+thead th:hover{color:var(--text)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--blue-light);cursor:pointer}
+tbody td{padding:9px 14px;color:var(--text2);white-space:nowrap}
+td.mono{font-family:'DM Mono',monospace;font-size:11px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px}
+.badge-green{background:var(--green-light);color:var(--green)}
+.badge-red{background:var(--red-light);color:var(--red)}
+.badge-amber{background:var(--amber-light);color:var(--amber)}
+.badge-blue{background:var(--blue-light);color:var(--blue2)}
+.badge-slate{background:var(--surface2);color:var(--slate)}
+.table-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text3)}
+.page-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--text2)}
+.page-btn.active{background:var(--blue2);border-color:var(--blue2);color:#fff}
+
+/* ── KPI CLICKABLE ── */
+.kpi-card{cursor:pointer;transition:all .18s}
+.kpi-card:hover{box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.kpi-card:hover .kpi-val{opacity:.85}
+
+/* ── RIGHT SIDEBAR DRAWER ── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:500;display:none}
+.drawer-overlay.open{display:block}
+.drawer{position:fixed;top:0;right:-420px;width:420px;bottom:0;background:var(--surface);z-index:501;box-shadow:-4px 0 24px rgba(0,0,0,.12);transition:right .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+.drawer.open{right:0}
+.drawer-head{padding:18px 20px 14px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0}
+.drawer-title{font-size:15px;font-weight:700;color:var(--text)}
+.drawer-badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px;margin-top:4px}
+.drawer-close{background:none;border:none;font-size:20px;color:var(--text3);cursor:pointer;line-height:1;flex-shrink:0}
+.drawer-close:hover{color:var(--text)}
+.drawer-body{flex:1;overflow-y:auto;padding:16px 20px}
+.drawer-search{width:100%;font-family:Inter,sans-serif;font-size:13px;padding:7px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none;margin-bottom:12px}
+.drawer-search:focus{border-color:var(--blue2)}
+.drawer-emp-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;border:1px solid var(--border);margin-bottom:6px;cursor:pointer;transition:background .12s}
+.drawer-emp-row:hover{background:var(--blue-light);border-color:var(--blue2)}
+.drawer-emp-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;color:#fff}
+.drawer-emp-name{font-size:13px;font-weight:600;color:var(--text);flex:1}
+.drawer-emp-sub{font-size:11px;color:var(--text3)}
+.drawer-empty{text-align:center;padding:32px 16px;color:var(--text3);font-size:13px}
+
+/* ── SUBSOL CLICKABLE CHART ── */
+canvas{cursor:pointer}
+
+/* ── HEATMAP ── */
+.heatmap-wrap{overflow-x:auto}
+.heatmap-grid{display:inline-grid;grid-template-columns:repeat(7,1fr);gap:4px;min-width:600px}
+.hm-day-label{font-size:10px;font-weight:600;color:var(--text3);text-align:center;padding:2px}
+.hm-cell{width:36px;height:36px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;transition:transform .15s;border:1px solid transparent}
+.hm-cell:hover{transform:scale(1.15);border-color:var(--navy);z-index:1;position:relative}
+.hm-empty{background:transparent;cursor:default}
+.hm-0{background:#F1F5F9;color:var(--text3)}
+.hm-1{background:#DCFCE7;color:#166534}
+.hm-2{background:#86EFAC;color:#14532D}
+.hm-3{background:#22C55E;color:#fff}
+.hm-4{background:#16A34A;color:#fff}
+.hm-week{background:#FEF9C3;color:#713F12;font-size:9px}
+
+/* ── CALENDAR ── */
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-title{font-size:14px;font-weight:700;color:var(--text)}
+.cal-nav{display:flex;gap:6px}
+.cal-nav button{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--text2)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-day-name{font-size:10px;font-weight:700;color:var(--text3);text-align:center;padding:4px;text-transform:uppercase}
+.cal-cell{border-radius:8px;padding:6px 4px;min-height:58px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s;position:relative}
+.cal-cell:hover{box-shadow:var(--shadow-md);border-color:var(--blue2)}
+.cal-cell.office-week{border-color:var(--blue2);background:var(--blue-light)}
+.cal-date{font-size:11px;font-weight:700;color:var(--text3);margin-bottom:3px}
+.cal-count{font-size:16px;font-weight:700;color:var(--text);line-height:1}
+.cal-pct{font-size:10px;color:var(--text3)}
+.cal-cell.high .cal-count{color:var(--green)}
+.cal-cell.med .cal-count{color:var(--amber)}
+.cal-cell.low .cal-count{color:var(--red)}
+.cal-cell.empty{background:transparent;border-color:transparent;cursor:default}
+
+/* ── EXCEPTION TABLE ── */
+.exc-table{width:100%;border-collapse:collapse;font-size:12px}
+.exc-table th{background:var(--bg);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);padding:8px 12px;border-bottom:1px solid var(--border);text-align:left}
+.exc-table td{padding:7px 12px;border-bottom:1px solid var(--border);color:var(--text2)}
+.exc-table tr:last-child td{border-bottom:none}
+.exc-select{font-family:'Inter',sans-serif;font-size:12px;padding:4px 8px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--text2);outline:none}
+.exc-del{background:none;border:none;color:var(--red2);font-size:14px;cursor:pointer;padding:2px 6px}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-xl);padding:24px;max-width:600px;width:100%;max-height:80vh;overflow-y:auto;box-shadow:var(--shadow-lg)}
+.modal-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+.modal-title{font-size:16px;font-weight:700;color:var(--text)}
+.modal-close{background:none;border:none;font-size:20px;color:var(--text3);cursor:pointer;line-height:1;padding:2px}
+.modal-close:hover{color:var(--text)}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab-item{font-size:13px;font-weight:500;padding:9px 16px;border-bottom:2px solid transparent;margin-bottom:-2px;cursor:pointer;color:var(--text3);transition:all .15s}
+.tab-item.active,.tab-item:hover{color:var(--blue2)}
+.tab-item.active{border-bottom-color:var(--blue2);font-weight:600}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ── TIMELINE ── */
+.timeline{display:flex;flex-direction:column;gap:6px}
+.tl-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border)}
+.tl-date{font-size:11px;font-weight:600;color:var(--text3);width:70px;font-family:'DM Mono',monospace}
+.tl-hours{font-size:12px;font-weight:600;color:var(--text);flex:1}
+.tl-status{font-size:11px}
+
+/* ── STATUS BAR ── */
+.status-bar{display:none;font-size:12px;font-weight:500;padding:8px 14px;border-radius:var(--radius);margin-top:12px}
+.status-bar.info{background:var(--blue-light);color:var(--blue2);border:1px solid #BFDBFE;display:block}
+.status-bar.success{background:var(--green-light);color:var(--green);border:1px solid #6EE7B7;display:block}
+.status-bar.error{background:var(--red-light);color:var(--red);border:1px solid #FCA5A5;display:block}
+
+/* ── LOADING ── */
+.loader-overlay{position:fixed;inset:0;background:rgba(15,31,61,.7);z-index:2000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+.loader-overlay.open{display:flex}
+.loader-spinner{width:48px;height:48px;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+.loader-text{color:#fff;font-size:14px;font-weight:500}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── MONTH GAP HEATMAP ── */
+.gap-grid{display:grid;gap:3px}
+.gap-cell{border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;cursor:pointer;transition:transform .12s;border:1px solid transparent}
+.gap-cell:hover{transform:scale(1.12);z-index:1;position:relative}
+.gap-compliant{background:#D1FAE5;color:#065F46}
+.gap-limitedhours{background:#FEF3C7;color:#92400E}
+.gap-partial{background:#F1F5F9;color:#475569}
+.gap-monthly{background:#DBEAFE;color:#1E40AF}
+.gap-exception{background:#E0E7FF;color:#3730A3}
+.gap-noncompliant{background:#FEE2E2;color:#991B1B}
+.gap-inactive{background:#F8FAFC;color:#CBD5E1;border-color:#E2E8F0}
+.gap-label-row{font-size:10px;font-weight:600;color:var(--text3);text-align:center;padding:2px}
+
+
+.divider{height:1px;background:var(--border);margin:20px 0}
+.empty-state{text-align:center;padding:48px 24px;color:var(--text3)}
+.empty-icon{font-size:48px;margin-bottom:12px;opacity:.4}
+.empty-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px}
+.section-header{font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-header::after{content:'';flex:1;height:1px;background:var(--border)}
+.info-row{display:flex;gap:8px;margin-bottom:6px;font-size:12px}
+.info-label{font-weight:600;color:var(--text3);width:130px;flex-shrink:0}
+.info-val{color:var(--text2)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+
+@media(max-width:900px){
+  .sidebar{display:none}
+  .main{margin-left:0}
+  .charts-grid{grid-template-columns:1fr}
+  .chart-card.wide{grid-column:auto}
+  .upload-grid{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sb-logo">
+    <h2>Compliance HQ</h2>
+    <p>Attendance Analytics</p>
+  </div>
+  <div class="sb-nav">
+    <div class="sb-section">Setup</div>
+    <div class="sb-item active" onclick="showPage('upload')"><span class="sb-icon">📂</span>Step 1 · Upload Data</div>
+    <div class="sb-item" id="sb-exceptions" onclick="showPage('exceptions')"><span class="sb-icon">🏷️</span>Step 2 · Exceptions</div>
+    <div class="sb-section">Analytics</div>
+    <div class="sb-item" onclick="showPage('overview')"><span class="sb-icon">📊</span>Overview</div>
+    <div class="sb-item" onclick="showPage('calendar')"><span class="sb-icon">📅</span>Calendar View</div>
+    <div class="sb-item" onclick="showPage('employees')"><span class="sb-icon">👥</span>Employees</div>
+    <div class="sb-section">Deep Dive</div>
+    <div class="sb-item" onclick="showPage('managers')"><span class="sb-icon">🏢</span>Manager View</div>
+    <div class="sb-item" onclick="showPage('subsolution')"><span class="sb-icon">🔬</span>Sub Solution</div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div>
+      <span class="topbar-title" id="topbar-title">Upload Data</span>
+      <span class="topbar-meta" id="topbar-meta"></span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-sm" onclick="exportExcel()">⬇ Export Excel</button>
+      <button class="btn btn-sm btn-primary" onclick="exportPDF()">📄 Export PDF</button>
+    </div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar" id="filter-bar" style="display:none">
+    <label>Year</label>
+    <select class="fsel" id="f-year" onchange="applyFilters()"><option value="all">All</option></select>
+    <label>Month</label>
+    <select class="fsel" id="f-month" onchange="applyFilters()"><option value="all">All</option></select>
+    <label>Quarter</label>
+    <select class="fsel" id="f-qtr" onchange="applyFilters()">
+      <option value="all">All</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option>
+    </select>
+    <label>Dept</label>
+    <select class="fsel" id="f-dept" onchange="applyFilters()"><option value="all">All</option></select>
+    <label>Sub Sol</label>
+    <select class="fsel" id="f-subsol" onchange="applyFilters()"><option value="all">All</option></select>
+    <label>Manager</label>
+    <select class="fsel" id="f-mgr" onchange="applyFilters()"><option value="all">All</option></select>
+    <label>Employee</label>
+    <select class="fsel" id="f-emp" onchange="applyFilters()"><option value="all">All</option></select>
+    <button class="btn btn-sm btn-danger" onclick="resetFilters()">✕ Reset</button>
+  </div>
+
+  <!-- UPLOAD PAGE -->
+  <div class="page active" id="page-upload">
+    <div class="page-header"><h1>Upload Data Files</h1><p>Upload your three Excel files to power the dashboard. All processing happens in your browser.</p></div>
+    <div class="upload-grid">
+      <div class="upload-card" id="card-ow" onclick="document.getElementById('f-ow').click()">
+        <div class="uc-icon">📋</div>
+        <div class="uc-title">Office Working File</div>
+        <div class="uc-sub">Defines mandatory office working dates per month</div>
+        <div class="uc-cols">Year · Month · Day1 · Day2 · Day3 · Day4 · Day5</div>
+        <div class="uc-file" id="fn-ow"></div>
+      </div>
+      <input type="file" id="f-ow" accept=".xlsx,.xls,.csv">
+
+      <div class="upload-card" id="card-em" onclick="document.getElementById('f-em').click()">
+        <div class="uc-icon">👥</div>
+        <div class="uc-title">Employee Master File</div>
+        <div class="uc-sub">Employee repository with hierarchy information</div>
+        <div class="uc-cols">EmpName · DOJ · LWD · Manager · SubSolution</div>
+        <div class="uc-file" id="fn-em"></div>
+      </div>
+      <input type="file" id="f-em" accept=".xlsx,.xls,.csv">
+
+      <div class="upload-card" id="card-att" onclick="document.getElementById('f-att').click()">
+        <div class="uc-icon">⏱️</div>
+        <div class="uc-title">Attendance Log File</div>
+        <div class="uc-sub">Daily attendance with punch-in/out times</div>
+        <div class="uc-cols">EmpName · Date · First · Last</div>
+        <div class="uc-file" id="fn-att"></div>
+      </div>
+      <input type="file" id="f-att" accept=".xlsx,.xls,.csv">
+    </div>
+
+    <div id="status-bar" class="status-bar"></div>
+
+    <div style="display:flex;gap:12px;margin-top:8px;align-items:center">
+      <button class="btn btn-primary" id="btn-next-exc" disabled onclick="showPage('exceptions')">Next: Add Exceptions →</button>
+      <button class="btn" onclick="loadDemoData()">🎯 Load Demo Data</button>
+      <span style="font-size:12px;color:var(--text3);margin-left:4px">or skip to</span>
+      <button class="btn btn-success btn-sm" id="btn-process" disabled onclick="processData()">⚡ Process Dashboard directly</button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-header">How it works</div>
+    <div class="three-col" style="gap:12px">
+      <div style="background:var(--surface);border-radius:var(--radius-lg);padding:16px;border:1px solid var(--border);border-top:3px solid var(--blue2)">
+        <div style="font-size:20px;margin-bottom:8px">1️⃣</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">Upload 3 Files</div>
+        <div style="font-size:12px;color:var(--text3)">Office Working File (Year|Month|Day1–Day5), Employee Master (with LWD), and Attendance Log. Supports .xlsx, .xls, .csv.</div>
+      </div>
+      <div style="background:var(--surface);border-radius:var(--radius-lg);padding:16px;border:1px solid var(--border);border-top:3px solid var(--amber)">
+        <div style="font-size:20px;margin-bottom:8px">2️⃣</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">Add Exceptions (Optional)</div>
+        <div style="font-size:12px;color:var(--text3)">Tag employees as Offsite, Medical, or Approved Exception. They will count as compliant. Employee names come from your master sheet.</div>
+      </div>
+      <div style="background:var(--surface);border-radius:var(--radius-lg);padding:16px;border:1px solid var(--border);border-top:3px solid var(--green2)">
+        <div style="font-size:20px;margin-bottom:8px">3️⃣</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">Generate & Explore</div>
+        <div style="font-size:12px;color:var(--text3)">Process the data to generate the full leadership dashboard — compliance KPIs, charts, calendar, and drilldowns.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXCEPTIONS PAGE -->
+  <div class="page" id="page-exceptions">
+    <div class="page-header">
+      <h1>Step 2 · Exception Management</h1>
+      <p>Employees tagged here are counted as <strong>compliant</strong> regardless of attendance. This step is optional — skip directly to generating the dashboard if no exceptions apply.</p>
+    </div>
+
+    <!-- Info notice -->
+    <div id="exc-no-master" style="display:none;background:var(--amber-light);border:1px solid #FCD34D;border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:16px;font-size:13px;color:var(--warn)">
+      ⚠️ <strong>Employee master not loaded yet.</strong> Go back to Step 1 and upload the Employee Master file first to get the employee dropdown.
+    </div>
+
+    <!-- Two-column layout: Add manually | Upload file -->
+    <div class="two-col" style="margin-bottom:20px;align-items:start">
+
+      <!-- LEFT: Manual entry -->
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow)">
+        <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px">➕ Add Manually</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:16px">Select employee from the master list and tag the exception month.</div>
+
+        <div style="display:grid;gap:10px">
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px">Employee Name *</label>
+            <select id="exc-emp-sel" style="width:100%;font-family:Inter,sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none">
+              <option value="">— Select employee —</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px">Month *</label>
+              <select id="exc-month-sel" style="width:100%;font-family:Inter,sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none">
+                <option value="0">January</option><option value="1">February</option><option value="2">March</option>
+                <option value="3">April</option><option value="4">May</option><option value="5">June</option>
+                <option value="6">July</option><option value="7">August</option><option value="8">September</option>
+                <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px">Year *</label>
+              <select id="exc-year-sel" style="width:100%;font-family:Inter,sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none">
+              </select>
+            </div>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px">Reason *</label>
+            <select id="exc-reason-sel" style="width:100%;font-family:Inter,sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none">
+              <option>Offsite</option>
+              <option>Medical Issue</option>
+              <option>Approved Exception</option>
+              <option>Training / L&D</option>
+              <option>Client Visit</option>
+              <option>Travel</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px">Notes (optional)</label>
+            <input id="exc-notes-inp" type="text" placeholder="Additional context..." style="width:100%;font-family:Inter,sans-serif;font-size:13px;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none">
+          </div>
+          <button class="btn btn-success" onclick="addExceptionFromForm()" style="margin-top:4px">+ Add to Register</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Upload file -->
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow)">
+        <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px">📤 Upload Exception Sheet</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:16px">Bulk-upload exceptions from an Excel or CSV file.</div>
+
+        <!-- Format guide -->
+        <div style="background:var(--bg);border-radius:var(--radius);padding:14px;margin-bottom:16px;border:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px">📋 Required File Format</div>
+          <div style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:11px">
+              <thead>
+                <tr>
+                  <th style="background:var(--navy);color:#fff;padding:5px 8px;text-align:left;border-radius:4px 0 0 0">Employee Name</th>
+                  <th style="background:var(--navy);color:#fff;padding:5px 8px;text-align:left">Month</th>
+                  <th style="background:var(--navy);color:#fff;padding:5px 8px;text-align:left">Year</th>
+                  <th style="background:var(--navy);color:#fff;padding:5px 8px;text-align:left;border-radius:0 4px 0 0">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="background:var(--surface)">
+                  <td style="padding:5px 8px;border-bottom:1px solid var(--border)">Priya Sharma</td>
+                  <td style="padding:5px 8px;border-bottom:1px solid var(--border)">Jan</td>
+                  <td style="padding:5px 8px;border-bottom:1px solid var(--border)">2025</td>
+                  <td style="padding:5px 8px;border-bottom:1px solid var(--border)">Offsite</td>
+                </tr>
+                <tr style="background:var(--surface2)">
+                  <td style="padding:5px 8px">Rahul Verma</td>
+                  <td style="padding:5px 8px">Feb</td>
+                  <td style="padding:5px 8px">2025</td>
+                  <td style="padding:5px 8px">Medical Issue</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--text3);line-height:1.7">
+            <strong>Accepted values:</strong><br>
+            • <strong>Month</strong>: Jan, Feb, Mar … Dec <em>or</em> January, February …<br>
+            • <strong>Reason</strong>: Offsite · Medical Issue · Approved Exception · Training / L&D · Client Visit · Travel<br>
+            • <strong>Employee Name</strong> must match exactly as in the Employee Master file<br>
+            • An optional <strong>Notes</strong> column can be added for extra context
+          </div>
+        </div>
+
+        <!-- Upload zone -->
+        <div style="border:2px dashed var(--border);border-radius:var(--radius);padding:20px;text-align:center;cursor:pointer;transition:all .2s" onclick="document.getElementById('f-exc').click()" id="exc-drop-zone"
+             ondragover="event.preventDefault();this.style.borderColor='var(--blue2)';this.style.background='var(--blue-light)'"
+             ondragleave="this.style.borderColor='';this.style.background=''"
+             ondrop="event.preventDefault();this.style.borderColor='';this.style.background='';handleExcDrop(event)">
+          <div style="font-size:28px;margin-bottom:8px">📂</div>
+          <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px">Click or drag & drop file here</div>
+          <div style="font-size:12px;color:var(--text3)">.xlsx · .xls · .csv supported</div>
+          <div id="exc-upload-status" style="margin-top:8px;font-size:12px;color:var(--green);font-weight:600"></div>
+        </div>
+        <input type="file" id="f-exc" accept=".xlsx,.xls,.csv" onchange="uploadExceptions(event)">
+
+        <!-- Download template -->
+        <button class="btn btn-sm" onclick="downloadExcTemplate()" style="margin-top:12px;width:100%">⬇ Download blank template</button>
+      </div>
+    </div>
+
+    <!-- Exception register table -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">📋 Exception Register</span>
+        <span style="font-size:12px;color:var(--text3)" id="exc-count">0 exceptions</span>
+        <button class="btn btn-sm btn-danger" style="margin-left:auto" onclick="clearAllExceptions()">🗑 Clear All</button>
+      </div>
+      <div class="scroll-x">
+        <table class="exc-table">
+          <thead><tr><th>Employee Name</th><th>Month</th><th>Year</th><th>Reason</th><th>Notes</th><th></th></tr></thead>
+          <tbody id="exc-tbody"></tbody>
+        </table>
+      </div>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center">
+        <button class="btn btn-primary" onclick="processData()">⚡ Process Dashboard →</button>
+        <span style="font-size:12px;color:var(--text3)">Exceptions will be applied automatically in all compliance calculations.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERVIEW PAGE -->
+  <div class="page" id="page-overview">
+    <div class="page-header"><h1>Compliance Overview</h1><p id="overview-meta">Leadership summary of office attendance compliance.</p></div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <!-- Row 1: Compliance Breakdown + Office Visit Distribution -->
+    <div class="charts-grid" style="margin-bottom:16px">
+      <div class="chart-card">
+        <div class="chart-title">Compliance Breakdown</div>
+        <div class="chart-sub">Click a segment to see employee list</div>
+        <div class="chart-wrap"><canvas id="chart-donut"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Office Visit Distribution</div>
+        <div class="chart-sub">Number of employees by days visited this period</div>
+        <div class="chart-wrap"><canvas id="chart-visit-dist"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Monthly Compliance Trend + Punch Hour Analysis -->
+    <div class="charts-grid" style="margin-bottom:16px">
+      <div class="chart-card">
+        <div class="chart-title">Monthly Compliance Trend</div>
+        <div class="chart-sub">Compliance % over months</div>
+        <div class="chart-wrap"><canvas id="chart-trend"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Punch Hour Analysis</div>
+        <div class="chart-sub">Distribution of daily logged hours for office visits</div>
+        <div class="chart-wrap"><canvas id="chart-punchhour"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 3: Sub Solution Compliance + Reporting Manager Compliance -->
+    <div class="charts-grid" style="margin-bottom:16px">
+      <div class="chart-card">
+        <div class="chart-title">Sub Solution Compliance</div>
+        <div class="chart-sub">Compliance breakdown by sub solution (stacked 100% bar)</div>
+        <div class="chart-wrap tall"><canvas id="chart-subsol"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Reporting Manager Compliance</div>
+        <div class="chart-sub">Compliance breakdown by reporting manager (stacked 100% bar)</div>
+        <div class="chart-wrap tall"><canvas id="chart-mgrcompliance"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 4: Leaderboards -->
+    <div class="two-col" style="margin-bottom:24px">
+      <div class="chart-card">
+        <div class="chart-title">🏆 Top Performing Managers</div>
+        <div class="chart-sub" style="margin-bottom:12px">Managers with highest team compliance</div>
+        <div id="leader-top"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">⚠️ Bottom Performing Managers</div>
+        <div class="chart-sub" style="margin-bottom:12px">Managers needing attention</div>
+        <div id="leader-bottom"></div>
+      </div>
+    </div>
+
+    <!-- Non-visitors list -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">🚫 Employees Who Did Not Visit Office</span>
+        <input class="search-box" type="text" placeholder="Search..." oninput="filterNonVisitors(this.value)">
+      </div>
+      <div class="scroll-x">
+        <table>
+          <thead><tr><th>Employee</th><th>Department</th><th>Sub Solution</th><th>Reporting Manager</th><th>Status</th></tr></thead>
+          <tbody id="nonvisitor-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALENDAR PAGE -->
+  <div class="page" id="page-calendar">
+    <div class="page-header"><h1>Calendar View</h1><p>Interactive attendance heatmap. Office week days highlighted in blue.</p></div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap">
+      <select class="fsel" id="cal-year" onchange="renderCalendar()"><option>2025</option></select>
+      <select class="fsel" id="cal-month" onchange="renderCalendar()">
+        <option value="0">January</option><option value="1">February</option><option value="2">March</option>
+        <option value="3">April</option><option value="4">May</option><option value="5">June</option>
+        <option value="6">July</option><option value="7">August</option><option value="8">September</option>
+        <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+      </select>
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);margin-left:8px">
+        <span style="width:14px;height:14px;background:#DCFCE7;border-radius:3px;display:inline-block"></span>Low
+        <span style="width:14px;height:14px;background:#22C55E;border-radius:3px;display:inline-block;margin-left:6px"></span>High
+        <span style="width:14px;height:14px;background:var(--blue-light);border:1px solid var(--blue2);border-radius:3px;display:inline-block;margin-left:6px"></span>Office Week
+      </div>
+    </div>
+    <div class="chart-card">
+      <div id="cal-grid-wrap"></div>
+    </div>
+  </div>
+
+  <!-- EMPLOYEES PAGE -->
+  <div class="page" id="page-employees">
+    <div class="page-header"><h1>Employee Compliance Detail</h1><p>Full drilldown of all employees. Click a row to see the employee profile.</p></div>
+    <div class="tab-bar">
+      <div class="tab-item active" onclick="switchEmpTab('all',this)">All Employees</div>
+      <div class="tab-item" onclick="switchEmpTab('compliant',this)">✅ WFO Compliant</div>
+      <div class="tab-item" onclick="switchEmpTab('limitedhours',this)">⏱ Limited Hours</div>
+      <div class="tab-item" onclick="switchEmpTab('partial',this)">~ Partial Compliant</div>
+      <div class="tab-item" onclick="switchEmpTab('monthly',this)">📅 Monthly Compliant</div>
+      <div class="tab-item" onclick="switchEmpTab('exception',this)">🏷 Exception</div>
+      <div class="tab-item" onclick="switchEmpTab('noncompliant',this)">✕ Non-Compliant</div>
+      <div class="tab-item" onclick="switchEmpTab('newjoiner',this)">🆕 New Joiners</div>
+      <div class="tab-item" onclick="switchEmpTab('attrition',this)">🚪 Attrition</div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title" id="emp-tab-title">All Employees</span>
+        <input class="search-box" type="text" id="emp-search" placeholder="Search employee..." oninput="renderEmpTable()">
+      </div>
+      <div class="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th onclick="empSort('name')">Employee ↕</th>
+              <th onclick="empSort('dept')">Department ↕</th>
+              <th onclick="empSort('subsol')">Sub Solution ↕</th>
+              <th onclick="empSort('manager')">Manager ↕</th>
+              <th onclick="empSort('doj')">DOJ ↕</th>
+              <th onclick="empSort('lwd')">LWD ↕</th>
+              <th onclick="empSort('isNewJoiner')">New Joiner</th>
+              <th onclick="empSort('isAttrition')">Attrition</th>
+              <th onclick="empSort('totalVisits')">Total Days ↕</th>
+              <th onclick="empSort('mandatoryVisits')">Mandatory Days ↕</th>
+              <th onclick="empSort('avgHours')">Avg Hours ↕</th>
+              <th onclick="empSort('status')">Status ↕</th>
+            </tr>
+          </thead>
+          <tbody id="emp-tbody"></tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span id="emp-count-label"></span>
+        <div style="margin-left:auto;display:flex;gap:4px" id="emp-pagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANAGER VIEW PAGE -->
+  <div class="page" id="page-managers">
+    <div class="page-header"><h1>Reporting Manager View</h1><p>Team-level compliance analytics by reporting manager.</p></div>
+    <!-- Filter row -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)">
+      <span style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Filter</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Manager</label>
+        <select class="fsel" id="mgr-select" onchange="renderManagerView()">
+          <option value="">All Managers</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Year</label>
+        <select class="fsel" id="mgr-f-year" onchange="renderManagerView()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Month</label>
+        <select class="fsel" id="mgr-f-month" onchange="renderManagerView()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Sub Solution</label>
+        <select class="fsel" id="mgr-f-subsol" onchange="renderManagerView()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Status</label>
+        <select class="fsel" id="mgr-f-status" onchange="renderManagerView()">
+          <option value="all">All</option>
+          <option value="compliant">WFO Compliant</option>
+          <option value="limitedhours">Limited Hours</option>
+          <option value="partial">Partial Compliant</option>
+          <option value="monthly">Monthly Compliant</option>
+          <option value="exception">Exception</option>
+          <option value="noncompliant">Non-Compliant</option>
+        </select>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="resetMgrFilters()">✕ Reset</button>
+    </div>
+    <div id="mgr-content">
+      <div class="empty-state"><div class="empty-icon">🏢</div><div class="empty-title">Select a manager or apply filters to view team analytics</div></div>
+    </div>
+  </div>
+
+  <!-- SUB SOLUTION PAGE -->
+  <div class="page" id="page-subsolution">
+    <div class="page-header"><h1>Sub Solution Analytics</h1><p>Compliance breakdown and ranking by sub solution.</p></div>
+    <!-- Filter row -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)">
+      <span style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Filter</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Sub Solution</label>
+        <select class="fsel" id="sub-f-subsol" onchange="renderSubSolution()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Year</label>
+        <select class="fsel" id="sub-f-year" onchange="renderSubSolution()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Month</label>
+        <select class="fsel" id="sub-f-month" onchange="renderSubSolution()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Manager</label>
+        <select class="fsel" id="sub-f-mgr" onchange="renderSubSolution()"><option value="all">All</option></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label style="font-size:11px;font-weight:600;color:var(--text3)">Status</label>
+        <select class="fsel" id="sub-f-status" onchange="renderSubSolution()">
+          <option value="all">All</option>
+          <option value="compliant">WFO Compliant</option>
+          <option value="limitedhours">Limited Hours</option>
+          <option value="partial">Partial Compliant</option>
+          <option value="monthly">Monthly Compliant</option>
+          <option value="exception">Exception</option>
+          <option value="noncompliant">Non-Compliant</option>
+        </select>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="resetSubFilters()">✕ Reset</button>
+    </div>
+    <div id="subsol-content">
+      <div class="empty-state"><div class="empty-icon">🔬</div><div class="empty-title">Process data first to view sub solution analytics</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Employee Profile -->
+<div class="modal-overlay" id="emp-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-emp-name">Employee Profile</div>
+        <div style="font-size:12px;color:var(--text3);margin-top:2px" id="modal-emp-sub"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal('emp-modal')">✕</button>
+    </div>
+    <div id="modal-emp-body"></div>
+  </div>
+</div>
+
+<!-- MODAL: Calendar Day -->
+<div class="modal-overlay" id="cal-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="cal-modal-title">Date Details</div>
+      <button class="modal-close" onclick="closeModal('cal-modal')">✕</button>
+    </div>
+    <div id="cal-modal-body"></div>
+  </div>
+</div>
+
+<!-- RIGHT SIDEBAR DRAWER -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="kpi-drawer">
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title" id="drawer-title">Employees</div>
+      <span class="drawer-badge" id="drawer-badge"></span>
+    </div>
+    <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="drawer-body">
+    <input class="drawer-search" id="drawer-search" placeholder="Search by name, dept, manager…" oninput="filterDrawer()">
+    <div id="drawer-list"></div>
+  </div>
+</div>
+
+<!-- LOADER -->
+<div class="loader-overlay" id="loader">
+  <div class="loader-spinner"></div>
+  <div class="loader-text" id="loader-text">Processing data…</div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────────────────
+//  STATE
+// ──────────────────────────────────────────────────────────
+const state = { ow: null, em: null, att: null };
+let DATA = { employees: [], attendance: [], officeDays: {} }; // raw parsed
+let COMPUTED = [];   // per-employee computed row
+let EXCEPTIONS = []; // manual exceptions
+let CHARTS = {};
+let empTab = 'all', empSortKey = 'name', empSortDir = 1, empPage = 1;
+const EMP_PAGE_SIZE = 20;
+
+const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// ──────────────────────────────────────────────────────────
+//  NAVIGATION
+// ──────────────────────────────────────────────────────────
+const PAGE_TITLES = {
+  upload:'Step 1 · Upload Data', exceptions:'Step 2 · Exception Management', overview:'Compliance Overview',
+  calendar:'Calendar View', employees:'Employees', managers:'Manager View', subsolution:'Sub Solution'
+};
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i => { if (i.textContent.toLowerCase().includes(PAGE_TITLES[id].toLowerCase().split(' ')[0].toLowerCase())) i.classList.add('active'); });
+  document.getElementById('topbar-title').textContent = PAGE_TITLES[id];
+  const analyticsPages = ['overview','calendar','employees','managers','subsolution'];
+  document.getElementById('filter-bar').style.display = analyticsPages.includes(id) ? 'flex' : 'none';
+  if (id === 'calendar' && COMPUTED.length) renderCalendar();
+  if (id === 'managers' && COMPUTED.length) { populateManagerSelect(); renderManagerView(); }
+  if (id === 'subsolution' && COMPUTED.length) { populateSubsolFilters(); renderSubSolution(); }
+  if (id === 'exceptions') { populateExcEmpDropdown(); renderExceptions(); }
+}
+
+// ──────────────────────────────────────────────────────────
+//  FILE UPLOAD
+// ──────────────────────────────────────────────────────────
+function parseDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v;
+  if (typeof v === 'number') { const d = new Date(Math.round((v-25569)*86400000)); return isNaN(d)?null:d; }
+  const s = String(v).trim();
+  // Reject bare 4-digit years — they are not dates (e.g. "2026" would become Jan 1 2026)
+  if (/^\d{4}$/.test(s)) return null;
+  let d = new Date(s); if (!isNaN(d)) return d;
+  const p = s.split(/[-\/\.]/);
+  if (p.length===3) { const [a,b,c]=p.map(Number); for(const t of [new Date(c,b-1,a),new Date(a,b-1,c)]) if(!isNaN(t)&&t.getFullYear()>1970) return t; }
+  return null;
+}
+function getF(row,...keys) {
+  for (const k of keys) {
+    const f = Object.keys(row).find(rk => rk.toLowerCase().replace(/[\s_\-\.]/g,'')===k.toLowerCase().replace(/[\s_\-\.]/g,''));
+    if (f!==undefined && row[f]!==''&&row[f]!==null&&row[f]!==undefined) return row[f];
+  }
+  return null;
+}
+function parseTime(v) {
+  if (!v) return null;
+  const s = String(v).trim();
+  const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?/i);
+  if (!m) return null;
+  let h=parseInt(m[1]),mn=parseInt(m[2]),pm=m[4]?.toUpperCase();
+  if (pm==='PM'&&h!==12) h+=12;
+  if (pm==='AM'&&h===12) h=0;
+  return h + mn/60;
+}
+const DEFAULT_LAST_PUNCH = '19:30'; // Rule 5: empty Last col → default 7:30 PM
+function timeDiff(first, last) {
+  if (!first) return null;
+  // Rule 5: if Last is empty/missing, default to 19:30
+  const lastVal = (!last || String(last).trim() === '') ? DEFAULT_LAST_PUNCH : last;
+  const f = typeof first==='number' ? first*24 : parseTime(first);
+  const l = typeof lastVal==='number' ? lastVal*24 : parseTime(lastVal);
+  if (f===null || l===null) return null;
+  const diff = l - f;
+  return diff > 0 ? diff : null;
+}
+function readXLSX(file, key, cardId, fnId, cb) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, {type:'array',cellDates:true});
+      const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false});
+      state[key] = data;
+      document.getElementById(cardId).classList.add('loaded');
+      document.getElementById(fnId).textContent = '✓ ' + file.name;
+      if (cb) cb(data);
+      checkUploadReady();
+    } catch(e) { showStatus('Error reading '+file.name+': '+e.message,'error'); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+['ow','em','att'].forEach((k,i) => {
+  document.getElementById('f-'+k).addEventListener('change', function(e) {
+    const f = e.target.files[0]; if (!f) return;
+    readXLSX(f, k, 'card-'+k, 'fn-'+k);
+  });
+});
+function checkUploadReady() {
+  const ready = !!(state.ow && state.em && state.att);
+  document.getElementById('btn-process').disabled = !ready;
+  document.getElementById('btn-next-exc').disabled = !ready;
+  // When employee master is loaded, populate exception employee dropdown
+  if (state.em) populateExcEmpDropdown();
+}
+function showStatus(msg, type='info') {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg; el.className = 'status-bar ' + type;
+}
+
+// ──────────────────────────────────────────────────────────
+//  PROCESS DATA
+// ──────────────────────────────────────────────────────────
+function processData() {
+  showLoader('Processing attendance data…');
+  setTimeout(() => {
+    try {
+      _process();
+      hideLoader();
+      populateFilters();
+      populateExcEmpDropdown(); // refresh year list now data is processed
+      populateSubsolFilters();
+      renderOverview();
+      renderEmpTable();
+      renderCalendar();
+      renderSubSolution();
+      populateManagerSelect();
+      showPage('overview');
+      showStatus('Dashboard ready! ' + COMPUTED.length + ' employees processed.','success');
+    } catch(e) {
+      hideLoader();
+      showStatus('Error: '+e.message,'error');
+      console.error(e);
+    }
+  }, 100);
+}
+
+function _process() {
+  // Parse office working days
+  DATA.officeDays = {}; // key: "YYYY-M" -> Set of date strings
+  DATA.officeWeeks = {}; // key: "YYYY-M" -> { weekLabel, days: [] }
+  state.ow.forEach(r => {
+    // Support new format: Year | Month | Day1..Day5
+    // Also support old format: Month | Day1..Day5
+    let yr, mo;
+    const yearVal = getF(r,'year','Year','YEAR');
+    const monthVal = getF(r,'month','Month','MONTH');
+    if (yearVal && !isNaN(parseInt(yearVal))) {
+      yr = parseInt(yearVal);
+      // Month can be number (1-12) or name
+      const moRaw = String(monthVal||'').trim();
+      const moNum = parseInt(moRaw);
+      if (!isNaN(moNum) && moNum >= 1 && moNum <= 12) {
+        mo = moNum - 1; // 0-indexed
+      } else {
+        const moIdx = MONTHS_LONG.findIndex(m=>m.toLowerCase().startsWith(moRaw.slice(0,3).toLowerCase()));
+        mo = moIdx >= 0 ? moIdx : MONTHS_SHORT.findIndex(m=>m.toLowerCase()===moRaw.slice(0,3).toLowerCase());
+      }
+    } else {
+      // Old format: Month field contains "Jan 2025" or similar
+      const mDate = parseDate(monthVal);
+      if (!mDate) return;
+      yr = mDate.getFullYear(); mo = mDate.getMonth();
+    }
+    if (yr === undefined || mo === undefined || mo < 0) return;
+    const key = yr+'-'+mo;
+    if (!DATA.officeDays[key]) DATA.officeDays[key] = new Set();
+    const dayDates = [];
+    ['day1','day2','day3','day4','day5'].forEach(dk => {
+      const dv = getF(r,dk,'Day1','Day2','Day3','Day4','Day5');
+      if (!dv) return;
+      const d = parseDate(dv);
+      if (d) { DATA.officeDays[key].add(d.toDateString()); dayDates.push(d); }
+    });
+    // Calendar week label derived from Day1
+    if (dayDates.length > 0) {
+      const d1 = dayDates[0];
+      // ISO week number
+      const tmp = new Date(Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate()));
+      tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay()||7));
+      const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(),0,1));
+      const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1)/7);
+      const endDate = dayDates[dayDates.length-1];
+      const fmtShort = d => d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+      DATA.officeWeeks[key] = {
+        weekNo,
+        label: `CW${weekNo}: ${fmtShort(d1)} – ${fmtShort(endDate)}`,
+        days: dayDates.map(d=>d.toDateString())
+      };
+    }
+    // (No fallback scan of all values — year numbers like 2026 would be misread as Jan 1 of that year)
+  });
+
+  // Parse employee master
+  DATA.employees = state.em.map(r => ({
+    name: String(getF(r,'employeename','empname','name','Name','Employee Name','EmpName')||'').trim(),
+    doj: parseDate(getF(r,'dateofjoining','doj','joiningdate','joining','DateOfJoining','DOJ')),
+    lwd: parseDate(getF(r,'lwd','LWD','lastworkingdate','last working date','LastWorkingDate','LastWorking','lastdate','exitdate','LastWorkingDay','last working day')),
+    manager: String(getF(r,'reportingmanager','manager','Manager','ReportingManager')||'').trim(),
+    subsol: String(getF(r,'subsolution','sub solution','SubSolution','subsol')||'').trim(),
+  })).filter(e=>e.name);
+
+  const empMap = {}; DATA.employees.forEach(e=>empMap[e.name.toLowerCase()]=e);
+
+  // Parse attendance
+  const attByEmp = {}; // empName.lower -> [{date, hours, dept}]
+  state.att.forEach(r => {
+    const name = String(getF(r,'empname','employeename','name','EmpName','EmployeeName','Employee Name')||'').trim();
+    if (!name) return;
+    const d = parseDate(getF(r,'date','Date','DATE'));
+    if (!d) return;
+    const first = getF(r,'first','FirstPunchIn','First Punch In','firstpunchin','FirstIn','in');
+    const last = getF(r,'last','LastPunchOut','Last Punch Out','lastpunchout','LastOut','out');
+    const hours = timeDiff(first, last);
+    const dept = String(getF(r,'department','dept','Department','Dept')||'').trim();
+    const nk = name.toLowerCase();
+    if (!attByEmp[nk]) attByEmp[nk] = [];
+    attByEmp[nk].push({date:d, dateStr:d.toDateString(), hours:hours||0, dept, yr:d.getFullYear(), mo:d.getMonth()});
+  });
+
+  // All employees from master (active determination is per-month below)
+  const allNames = new Set([...Object.keys(empMap)]);
+
+  // Exceptions map
+  const excMap = {}; // "name|yr|mo" -> reason
+  EXCEPTIONS.forEach(e => { if(e.name&&e.year&&e.month!==undefined) excMap[(e.name+'|'+e.year+'|'+e.month).toLowerCase()]=e.reason; });
+
+  // Compute per employee per month
+  const monthSet = new Set();
+  Object.values(attByEmp).forEach(rows=>rows.forEach(r=>monthSet.add(r.yr+'-'+r.mo)));
+  Object.keys(DATA.officeDays).forEach(k=>monthSet.add(k));
+
+  COMPUTED = [];
+  allNames.forEach(nk => {
+    const emp = empMap[nk] || {name:nk,manager:'',subsol:'',dept:'',doj:null,lwd:null};
+    const attRows = attByEmp[nk] || [];
+    const dept = attRows.find(r=>r.dept)?.dept || '';
+
+    monthSet.forEach(mk => {
+      const [yr,mo] = mk.split('-').map(Number);
+      const monthStart = new Date(yr, mo, 1);
+      const monthEnd   = new Date(yr, mo + 1, 0); // last day of month
+
+      // ── Active check ──────────────────────────────────────
+      // Must have joined on or before last day of month
+      const joinedByMonthEnd = !emp.doj || emp.doj <= monthEnd;
+      // Must NOT have left before first day of month
+      const notLeftBeforeMonth = !emp.lwd || emp.lwd >= monthStart;
+      if (!joinedByMonthEnd || !notLeftBeforeMonth) return; // skip — not active this month
+
+      // New joiner: DOJ falls within this month
+      const isNewJoiner = emp.doj && emp.doj >= monthStart && emp.doj <= monthEnd;
+      // Attrition: LWD falls within this month
+      const isAttrition = emp.lwd && emp.lwd >= monthStart && emp.lwd <= monthEnd;
+
+      const offDays = DATA.officeDays[mk] || new Set();
+      const monthAtt = attRows.filter(r=>r.yr===yr&&r.mo===mo);
+      const visitedDates = new Set(monthAtt.map(r=>r.dateStr));
+      const excKey = (nk+'|'+yr+'|'+mo).toLowerCase();
+      const isException = !!excMap[excKey];
+      const exceptionReason = excMap[excKey]||'';
+
+      // Days visited
+      const totalVisits = visitedDates.size;
+
+      // ── Per mandatory day buckets ──────────────────────────
+      let mandatoryDays = offDays.size;
+      let mandatoryGood    = 0; // mandatory days with ≥6 hrs
+      let mandatoryLimited = 0; // mandatory days with >0 but <6 hrs
+      offDays.forEach(ds => {
+        const dayAtt = monthAtt.find(r => r.dateStr === ds);
+        if (!dayAtt || dayAtt.hours === 0) return;
+        if (dayAtt.hours >= 6) mandatoryGood++;
+        else mandatoryLimited++;
+      });
+      const mandatoryFull    = mandatoryGood;    // alias kept for export
+      const mandatoryPartial = mandatoryLimited; // alias kept for export
+      const mandatoryVisits  = mandatoryGood + mandatoryLimited;
+
+      // Avg hours on all visited days
+      const hoursArr = monthAtt.map(r => r.hours).filter(h => h > 0);
+      const avgHours = hoursArr.length ? hoursArr.reduce((a,b)=>a+b,0)/hoursArr.length : 0;
+
+      // Monthly rule: ≥5 days anywhere in the month (any hours>0)
+      const days6Plus = monthAtt.filter(r => r.hours >= 6).length;
+      const days8Plus = monthAtt.filter(r => r.hours >= 8).length; // kept for export
+      const monthlyCompliant = totalVisits >= 5; // ≥5 visits anywhere
+
+      // ── STATUS LOGIC ─────────────────────────────────────
+      // compliant    → Present on ALL WFO days (hours irrelevant, extra visits OK)
+      // limitedhours → Visited WFO week AND any WFO day logged <6 hrs (total week <40h)
+      // monthly      → ≥5 visits anywhere in month (incl. WFO days). WFO compliant ⊂ monthly.
+      // exception    → Tagged in exception register
+      // partial      → Active − WFO Compliant − Non-Compliant (residual bucket)
+      // noncompliant → Did not visit at all
+
+      // Compute total WFO-week hours and whether any WFO day had <6h
+      let wfoTotalHours = 0;
+      let anyWFOUnder6 = false;
+      let visitedAllWFO = offDays.size > 0;
+      offDays.forEach(ds => {
+        const dayAtt = monthAtt.find(r => r.dateStr === ds);
+        const h = dayAtt ? dayAtt.hours : 0;
+        wfoTotalHours += h;
+        if (!dayAtt || h === 0) visitedAllWFO = false;
+        if (dayAtt && h > 0 && h < 6) anyWFOUnder6 = true;
+      });
+      const visitedAnyWFO = mandatoryVisits > 0;
+
+      let status;
+      if (isException) {
+        status = 'exception';
+      } else if (totalVisits === 0) {
+        status = 'noncompliant';
+      } else if (mandatoryDays === 0) {
+        status = monthlyCompliant ? 'monthly' : 'partial';
+      } else if (visitedAllWFO && !anyWFOUnder6) {
+        // Present all WFO days, none < 6h  → fully compliant
+        status = 'compliant';
+      } else if (visitedAnyWFO && anyWFOUnder6) {
+        // Visited WFO week but at least one day < 6h (total week likely <40h)
+        status = 'limitedhours';
+      } else if (visitedAllWFO) {
+        // Present all days but no under-6h flags — compliant
+        status = 'compliant';
+      } else {
+        // Didn't attend all WFO days — fall back to monthly / partial
+        status = monthlyCompliant ? 'monthly' : 'partial';
+      }
+
+      COMPUTED.push({
+        name: emp.name||nk, nameLower:nk, dept, manager:emp.manager, subsol:emp.subsol,
+        doj: emp.doj, lwd: emp.lwd, isNewJoiner, isAttrition,
+        yr, mo, totalVisits, mandatoryVisits, mandatoryFull, mandatoryPartial,
+        mandatoryDays, avgHours, days8Plus, monthlyCompliant, wfoTotalHours,
+        isException, exceptionReason, status,
+        attRows: monthAtt
+      });
+    });
+  });
+
+  // Populate year/month selectors
+  const yrs = [...new Set(COMPUTED.map(r=>r.yr))].sort();
+  const mos = [...new Set(COMPUTED.map(r=>r.mo))].sort((a,b)=>a-b);
+  const fYear = document.getElementById('f-year');
+  const fMonth = document.getElementById('f-month');
+  fYear.innerHTML = '<option value="all">All Years</option>';
+  yrs.forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; fYear.appendChild(o); });
+  fMonth.innerHTML = '<option value="all">All Months</option>';
+  mos.forEach(m=>{ const o=document.createElement('option'); o.value=m; o.textContent=MONTHS_LONG[m]; fMonth.appendChild(o); });
+
+  // Calendar year
+  const calYr = document.getElementById('cal-year');
+  calYr.innerHTML = ''; yrs.forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; calYr.appendChild(o); });
+  if (yrs.length) calYr.value = yrs[yrs.length-1];
+}
+
+// ──────────────────────────────────────────────────────────
+//  FILTERS
+// ──────────────────────────────────────────────────────────
+function populateFilters() {
+  const depts=[...new Set(COMPUTED.map(r=>r.dept).filter(Boolean))].sort();
+  const subs=[...new Set(COMPUTED.map(r=>r.subsol).filter(Boolean))].sort();
+  const mgrs=[...new Set(COMPUTED.map(r=>r.manager).filter(Boolean))].sort();
+  const emps=[...new Set(COMPUTED.map(r=>r.name).filter(Boolean))].sort();
+  const fill=(id,arr)=>{
+    const sel=document.getElementById(id);
+    const cur=sel.value;
+    sel.innerHTML='<option value="all">All</option>';
+    arr.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); });
+    sel.value=cur;
+  };
+  fill('f-dept',depts); fill('f-subsol',subs); fill('f-mgr',mgrs); fill('f-emp',emps);
+}
+function getFilteredData() {
+  const yr=document.getElementById('f-year').value;
+  const mo=document.getElementById('f-month').value;
+  const qt=document.getElementById('f-qtr').value;
+  const dept=document.getElementById('f-dept').value;
+  const sub=document.getElementById('f-subsol').value;
+  const mgr=document.getElementById('f-mgr').value;
+  const emp=document.getElementById('f-emp').value;
+  return COMPUTED.filter(r => {
+    if(yr!=='all'&&r.yr!==+yr) return false;
+    if(mo!=='all'&&r.mo!==+mo) return false;
+    if(qt!=='all') { const q=Math.floor(r.mo/3)+1; if('Q'+q!==qt) return false; }
+    if(dept!=='all'&&r.dept!==dept) return false;
+    if(sub!=='all'&&r.subsol!==sub) return false;
+    if(mgr!=='all'&&r.manager!==mgr) return false;
+    if(emp!=='all'&&r.name!==emp) return false;
+    return true;
+  });
+}
+function applyFilters() { renderOverview(); renderEmpTable(); }
+function resetFilters() {
+  ['f-year','f-month','f-qtr','f-dept','f-subsol','f-mgr','f-emp'].forEach(id=>{
+    document.getElementById(id).value='all';
+  });
+  applyFilters();
+}
+
+// ──────────────────────────────────────────────────────────
+//  OVERVIEW
+// ──────────────────────────────────────────────────────────
+function renderOverview() {
+  if (!COMPUTED.length) return;
+  const data = getFilteredData();
+  // unique employees
+  const empSet = new Set(data.map(r=>r.nameLower));
+  const total = empSet.size;
+
+  // Per-employee aggregate — one row per employee (across all months in filter)
+  const empAgg = {};
+  data.forEach(r => {
+    if (!empAgg[r.nameLower]) empAgg[r.nameLower]={
+      name:r.name, dept:r.dept, manager:r.manager, subsol:r.subsol,
+      totalVisits:0, mandatoryFull:0, mandatoryPartial:0, mandatoryDays:0,
+      days8Plus:0, isException:false, statuses:[], isNewJoiner:false, isAttrition:false
+    };
+    const e=empAgg[r.nameLower];
+    e.totalVisits   += r.totalVisits;
+    e.mandatoryFull += (r.mandatoryFull||0);
+    e.mandatoryPartial += (r.mandatoryPartial||0);
+    e.mandatoryDays += r.mandatoryDays;
+    e.days8Plus     += r.days8Plus;
+    if(r.isException) e.isException=true;
+    if(r.isNewJoiner) e.isNewJoiner=true;
+    if(r.isAttrition) e.isAttrition=true;
+    e.statuses.push(r.status);
+  });
+
+  const emps = Object.values(empAgg);
+  const activeTotal = emps.length;
+
+  // ── Counts using 6-bucket status ──
+  const compliant    = emps.filter(e=>e.statuses.every(s=>s==='compliant'||s==='exception')).length;
+  const limited      = emps.filter(e=>e.statuses.some(s=>s==='limitedhours')&&!e.statuses.some(s=>s==='compliant'||s==='exception')).length;
+  const partial      = emps.filter(e=>e.statuses.some(s=>s==='partial')&&!e.statuses.some(s=>s==='compliant'||s==='limitedhours'||s==='exception')).length;
+  const monthly      = emps.filter(e=>e.statuses.some(s=>s==='monthly')&&!e.statuses.some(s=>s==='compliant'||s==='exception')).length;
+  const exc          = emps.filter(e=>e.isException).length;
+  const noncomp      = emps.filter(e=>e.statuses.every(s=>s==='noncompliant')).length; // did not visit at all
+
+  const newJoiners = new Set(data.filter(r=>r.isNewJoiner).map(r=>r.nameLower)).size;
+  const attrition  = new Set(data.filter(r=>r.isAttrition).map(r=>r.nameLower)).size;
+
+  // Compliance % = fully compliant + exception / active
+  const pct  = activeTotal>0 ? Math.round((compliant+exc)/activeTotal*100) : 0;
+  const npct = activeTotal>0 ? Math.round(noncomp/activeTotal*100) : 0;
+
+  // Monthly Compliance % = WFO Compliant + Partial Compliant + Monthly Compliant
+  const monthlyCompliancePct = activeTotal>0 ? Math.round((compliant+partial+monthly)/activeTotal*100) : 0;
+
+  // WFO Compliant with Limited Hours % = WFO Compliant + Limited Hours
+  const wfoWithLimitedPct = activeTotal>0 ? Math.round((compliant+limited)/activeTotal*100) : 0;
+
+  // Build employee lists per status for drawer
+  const empsByStatus = {
+    all:          emps,
+    compliant:    emps.filter(e=>e.statuses.every(s=>s==='compliant'||s==='exception')),
+    limitedhours: emps.filter(e=>e.statuses.some(s=>s==='limitedhours')&&!e.statuses.some(s=>s==='compliant'||s==='exception')),
+    partial:      emps.filter(e=>e.statuses.some(s=>s==='partial')&&!e.statuses.some(s=>s==='compliant'||s==='limitedhours'||s==='exception')),
+    monthly:      emps.filter(e=>e.statuses.some(s=>s==='monthly')&&!e.statuses.some(s=>s==='compliant'||s==='exception')),
+    exception:    emps.filter(e=>e.isException),
+    noncompliant: emps.filter(e=>e.statuses.every(s=>s==='noncompliant')),
+  };
+  // Store for drawer access
+  window._drawerEmpMap = empsByStatus;
+
+  // KPI Cards — clickable → opens drawer
+  const kpiDef = [
+    ['blue',  'stat-all',          'Active Employees',        activeTotal,              'Incl. joiners, excl. post-LWD',                    'all'],
+    ['green', 'stat-new',          'New Joiners',             newJoiners,               'DOJ falls in selected period',                     'newjoiner'],
+    ['amber', 'stat-att',          'Attrition',               attrition,                'LWD falls in selected period',                     'attrition'],
+    ['green', 'stat-compliant',    'WFO Compliant',           compliant,                'Present during Co-working week',                   'compliant'],
+    ['amber', 'stat-limited',      'Limited Hours',           limited,                  'Present during Co-working week but not for 40 hrs','limitedhours'],
+    ['slate', 'stat-partial',      'Partial Compliant',       partial,                  'Present in month but not 100% compliant',          'partial'],
+    ['blue',  'stat-monthly',      'Monthly Compliant',       monthly,                  'Present 5 times at least in a month',              'monthly'],
+    ['blue',  'stat-exc',          'Exception Approved',      exc,                      'Exceptional Request',                              'exception'],
+    ['red',   'stat-noncomp',      'Non-Compliant',           noncomp,                  'No Visit',                                         'noncompliant'],
+    ['green', 'stat-pct',          'Compliance %',            pct+'%',                  'WFO Compliant + Exception / Active',               null],
+    ['red',   'stat-npct',         'Non-Compliance %',        npct+'%',                 'Active employees only',                            null],
+    ['blue',  'stat-monthly-pct',  'Monthly Compliance %',    monthlyCompliancePct+'%', 'WFO Compliant + Partial + Monthly Compliant',      null],
+    ['amber', 'stat-wfo-lim-pct',  'WFO + Limited Hrs %',     wfoWithLimitedPct+'%',   'WFO Compliant + Limited Hours / Active',            null],
+  ];
+
+  document.getElementById('kpi-grid').innerHTML = kpiDef.map(([cl,id,label,val,sub,statusKey])=>`
+    <div class="kpi-card ${cl}" id="${id}" ${statusKey?`onclick="openDrawerForStatus('${statusKey}','${label}','${cl}')"`:'style="cursor:default"'}>
+      <div class="kpi-label">${label}</div>
+      <div class="kpi-val">${val}</div>
+      <div class="kpi-sub">${sub}</div>
+    </div>`).join('');
+
+  // Charts
+  renderDonut(compliant,limited,partial,monthly,exc,noncomp,activeTotal);
+  renderVisitDist(data);
+  renderTrend(data);
+  renderPunchHour(data);
+  renderSubSolChart(data);
+  renderMgrComplianceChart(data);
+  renderLeaderboards(data,emps);
+  renderNonVisitors(emps);
+}
+
+function renderDonut(c,lim,p,mo,ex,nc,total) {
+  if (CHARTS.donut) CHARTS.donut.destroy();
+  const vals=[c,lim,p,mo,ex,nc];
+  const tot=vals.reduce((a,b)=>a+b,0)||1;
+  const colors=['#10B981','#F59E0B','#94A3B8','#60A5FA','#3B82F6','#EF4444'];
+  const labels=['WFO Compliant','Limited Hours','Partial Compliant','Monthly Compliant','Exception','Non-Compliant'];
+  const statusKeys=['compliant','limitedhours','partial','monthly','exception','noncompliant'];
+  CHARTS.donut = new Chart(document.getElementById('chart-donut'), {
+    type:'doughnut',
+    data:{ labels, datasets:[{data:vals, backgroundColor:colors, borderWidth:2, borderColor:'#fff', hoverOffset:6}]},
+    options:{
+      cutout:'68%',
+      animation:{animateScale:true},
+      layout:{padding:8},
+      plugins:{
+        legend:{
+          position:'right',
+          align:'center',
+          labels:{
+            font:{size:11,family:'Inter'},
+            padding:10,
+            usePointStyle:true,
+            pointStyleWidth:9,
+            generateLabels: chart => {
+              const ds=chart.data.datasets[0];
+              return chart.data.labels.map((lbl,i)=>{
+                const v=ds.data[i];
+                const pct=Math.round(v/tot*100);
+                return {text:lbl+' '+v+' ('+pct+'%)', fillStyle:colors[i], strokeStyle:'#fff', lineWidth:1, index:i, hidden:false};
+              }).filter((_,i)=>ds.data[i]>0);
+            }
+          }
+        },
+        tooltip:{
+          callbacks:{
+            label:ctx=>{ const v=ctx.parsed; return ' '+ctx.label+': '+v+' ('+Math.round(v/tot*100)+'%)'; }
+          }
+        }
+      },
+      onClick:(evt,els)=>{
+        if(!els.length) return;
+        const i=els[0].index;
+        openDrawerForStatus(statusKeys[i], labels[i], ['green','amber','slate','blue','blue','red'][i]);
+      }
+    }
+  });
+}
+function renderVisitDist(data) {
+  if (CHARTS.visitDist) CHARTS.visitDist.destroy();
+  const dist = {}; 
+  const empDays = {};
+  data.forEach(r=>{ const nk=r.nameLower; empDays[nk]=(empDays[nk]||0)+r.totalVisits; });
+  Object.values(empDays).forEach(d=>{ const k=Math.min(d,10); dist[k]=(dist[k]||0)+1; });
+  const labels=[...Array(11).keys()].map(i=>i===10?'10+':String(i));
+  const vals=labels.map((_,i)=>dist[Math.min(i,10)]||0);
+  CHARTS.visitDist = new Chart(document.getElementById('chart-visit-dist'), {
+    type:'bar',
+    data:{labels,datasets:[{label:'Employees',data:vals,backgroundColor:'#3B82F6',borderRadius:5}]},
+    options:{scales:{x:{title:{display:true,text:'Days Visited',font:{size:11}}},y:{title:{display:true,text:'Employees',font:{size:11}},beginAtZero:true}},plugins:{legend:{display:false}}}
+  });
+}
+function renderTrend(data) {
+  if (CHARTS.trend) CHARTS.trend.destroy();
+  const monthly = {};
+  data.forEach(r=>{ const k=r.yr+'-'+r.mo; if(!monthly[k]) monthly[k]={comp:0,total:0}; monthly[k].total++; if(r.status==='compliant'||r.status==='exception') monthly[k].comp++; });
+  const sorted=Object.keys(monthly).sort();
+  const labels=sorted.map(k=>{ const[y,m]=k.split('-'); return MONTHS_SHORT[+m]+' '+y; });
+  const vals=sorted.map(k=>monthly[k].total?Math.round(monthly[k].comp/monthly[k].total*100):0);
+  CHARTS.trend = new Chart(document.getElementById('chart-trend'), {
+    type:'line',
+    data:{labels,datasets:[{label:'Compliance %',data:vals,borderColor:'#10B981',backgroundColor:'rgba(16,185,129,.1)',tension:0.4,fill:true,pointBackgroundColor:'#10B981',pointRadius:5}]},
+    options:{scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'},title:{display:true,text:'Compliance %',font:{size:11}}}},plugins:{legend:{display:false}}}
+  });
+}
+function renderPunchHour(data) {
+  if (CHARTS.punchHour) CHARTS.punchHour.destroy();
+  // Bucket all visit hours into ranges
+  const buckets = {'<4h':0,'4–6h':0,'6–8h':0,'8–10h':0,'>10h':0};
+  data.forEach(r => {
+    (r.attRows||[]).forEach(a => {
+      if (a.hours <= 0) return;
+      if (a.hours < 4) buckets['<4h']++;
+      else if (a.hours < 6) buckets['4–6h']++;
+      else if (a.hours < 8) buckets['6–8h']++;
+      else if (a.hours < 10) buckets['8–10h']++;
+      else buckets['>10h']++;
+    });
+  });
+  const labels = Object.keys(buckets);
+  const vals = Object.values(buckets);
+  const colors = ['#EF4444','#F59E0B','#60A5FA','#10B981','#6366F1'];
+  CHARTS.punchHour = new Chart(document.getElementById('chart-punchhour'), {
+    type:'bar',
+    data:{labels,datasets:[{label:'Days',data:vals,backgroundColor:colors,borderRadius:6}]},
+    options:{
+      scales:{
+        x:{title:{display:true,text:'Hours Logged',font:{size:11}}},
+        y:{beginAtZero:true,title:{display:true,text:'No. of Days',font:{size:11}}}
+      },
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.y+' days'}}}
+    }
+  });
+}
+
+function renderMgrComplianceChart(data) {
+  if (CHARTS.mgrCompliance) CHARTS.mgrCompliance.destroy();
+  const map={};
+  data.forEach(r=>{
+    const m=r.manager||'Unassigned';
+    if(!map[m]) map[m]={c:0,lim:0,p:0,mo:0,ex:0,nc:0,t:0};
+    map[m].t++;
+    if(r.status==='compliant') map[m].c++;
+    else if(r.status==='limitedhours') map[m].lim++;
+    else if(r.status==='partial') map[m].p++;
+    else if(r.status==='monthly') map[m].mo++;
+    else if(r.status==='exception') map[m].ex++;
+    else map[m].nc++;
+  });
+  const sorted=Object.entries(map).sort((a,b)=>(b[1].c/b[1].t)-(a[1].c/a[1].t));
+  const labels=sorted.map(([m])=>m);
+  const statusKeys=['c','lim','p','mo','ex','nc'];
+  const statusLabels=['WFO Compliant','Limited Hours','Partial Compliant','Monthly Compliant','Exception','Non-Compliant'];
+  const statusColors=['#10B981','#F59E0B','#94A3B8','#60A5FA','#3B82F6','#EF4444'];
+  const mkDs=(key,label,color)=>({label,data:sorted.map(([,v])=>v.t?Math.round(v[key]/v.t*100):0),backgroundColor:color,borderRadius:3,stack:'s'});
+  CHARTS.mgrCompliance = new Chart(document.getElementById('chart-mgrcompliance'), {
+    type:'bar',
+    data:{labels,datasets:statusKeys.map((k,i)=>mkDs(k,statusLabels[i],statusColors[i]))},
+    options:{
+      indexAxis:'y',
+      scales:{x:{min:0,max:100,stacked:true,ticks:{callback:v=>v+'%'}},y:{stacked:true}},
+      plugins:{
+        legend:{position:'bottom',labels:{font:{size:11},padding:8,usePointStyle:true}},
+        tooltip:{callbacks:{label:ctx=>{
+          const mgr=sorted[ctx.dataIndex]?.[0];
+          const m=map[mgr];
+          const k=statusKeys[ctx.datasetIndex];
+          return ' '+ctx.dataset.label+': '+(m?m[k]:0)+' people ('+ctx.parsed.x+'%)';
+        }}}
+      }
+    }
+  });
+}
+function renderSubSolChart(data) {
+  if (CHARTS.subsol) CHARTS.subsol.destroy();
+  // Store data reference for click drill-down
+  window._subsolData = data;
+  const map={};
+  data.forEach(r=>{
+    const s=r.subsol||'Unassigned';
+    if(!map[s]) map[s]={c:0,lim:0,p:0,mo:0,ex:0,nc:0,t:0,emps:{}};
+    map[s].t++;
+    const st=r.status;
+    if(st==='compliant') map[s].c++;
+    else if(st==='limitedhours') map[s].lim++;
+    else if(st==='partial') map[s].p++;
+    else if(st==='monthly') map[s].mo++;
+    else if(st==='exception') map[s].ex++;
+    else map[s].nc++;
+    // store employees per status for drill-down
+    if(!map[s].emps[st]) map[s].emps[st]=[];
+    map[s].emps[st].push(r);
+  });
+  window._subsolMap = map;
+  const sorted=Object.entries(map).sort((a,b)=>(b[1].c/b[1].t)-(a[1].c/a[1].t));
+  window._subsolSorted = sorted.map(([s])=>s); // label order
+  const labels=sorted.map(([s])=>s);
+  const statusKeys=['c','lim','p','mo','ex','nc'];
+  const statusLabels=['WFO Compliant','Limited Hours','Partial Compliant','Monthly Compliant','Exception','Non-Compliant'];
+  const statusColors=['#10B981','#F59E0B','#94A3B8','#60A5FA','#3B82F6','#EF4444'];
+  const statusDrawerKeys=['compliant','limitedhours','partial','monthly','exception','noncompliant'];
+  const mkDataset=(key,label,color)=>({label,data:sorted.map(([,v])=>v.t?Math.round(v[key]/v.t*100):0),backgroundColor:color,borderRadius:3,stack:'s'});
+  CHARTS.subsol = new Chart(document.getElementById('chart-subsol'), {
+    type:'bar',
+    data:{labels, datasets:statusKeys.map((k,i)=>mkDataset(k,statusLabels[i],statusColors[i]))},
+    options:{
+      indexAxis:'y',
+      scales:{x:{min:0,max:100,stacked:true,ticks:{callback:v=>v+'%'}},y:{stacked:true}},
+      plugins:{
+        legend:{position:'bottom',labels:{font:{size:11},padding:10,usePointStyle:true}},
+        tooltip:{callbacks:{label:ctx=>{
+          const sub=window._subsolSorted[ctx.dataIndex];
+          const m=window._subsolMap[sub];
+          const k=statusKeys[ctx.datasetIndex];
+          return ' '+ctx.dataset.label+': '+(m?m[k]:0)+' people ('+ctx.parsed.x+'%)';
+        }}}
+      },
+      onClick:(evt,els)=>{
+        if(!els.length) return;
+        const sub=window._subsolSorted[els[0].index];
+        const dsIdx=els[0].datasetIndex;
+        const statusKey=statusDrawerKeys[dsIdx];
+        const statusLabel=statusLabels[dsIdx];
+        const m=window._subsolMap[sub];
+        if(!m) return;
+        const people=(m.emps[statusKey]||[]).map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status}));
+        openDrawerWithList(
+          sub+' · '+statusLabel,
+          people.length+' employees',
+          statusColors[dsIdx],
+          people
+        );
+      }
+    }
+  });
+}
+
+function renderLeaderboards(data,emps) {
+  const mgrMap = {};
+  data.forEach(r=>{ if(!r.manager)return; if(!mgrMap[r.manager])mgrMap[r.manager]={name:r.manager,c:0,t:0}; mgrMap[r.manager].t++; if(r.status==='compliant'||r.status==='exception')mgrMap[r.manager].c++; });
+  const sorted=Object.values(mgrMap).filter(m=>m.t>0).map(m=>({...m,pct:Math.round(m.c/m.t*100)})).sort((a,b)=>b.pct-a.pct);
+  const rankColors=['gold','silver','bronze'];
+  const renderList=(arr,id)=>{
+    document.getElementById(id).innerHTML = arr.slice(0,3).map((m,i)=>`
+      <div class="leader-row">
+        <div class="leader-rank ${rankColors[i]}">${['🥇','🥈','🥉'][i]}</div>
+        <div class="leader-info">
+          <div class="leader-name">${m.name}</div>
+          <div class="leader-sub">${m.t} team members</div>
+          <div class="leader-bar"><div class="leader-fill" style="width:${m.pct}%;background:${m.pct>=80?'#10B981':m.pct>=50?'#F59E0B':'#EF4444'}"></div></div>
+        </div>
+        <div class="leader-pct" style="color:${m.pct>=80?'var(--green)':m.pct>=50?'var(--amber)':'var(--red)'}">${m.pct}%</div>
+      </div>`).join('');
+  };
+  renderList(sorted,'leader-top');
+  renderList([...sorted].reverse(),'leader-bottom');
+}
+
+function renderNonVisitors(emps) {
+  const nv = emps.filter(e=>e.totalVisits===0);
+  const tbody=document.getElementById('nonvisitor-tbody');
+  tbody.innerHTML = nv.map(e=>`<tr>
+    <td style="font-weight:500">${e.name}</td>
+    <td class="muted">${e.dept}</td>
+    <td>${e.subsol||'—'}</td>
+    <td>${e.manager||'—'}</td>
+    <td><span class="badge badge-red">No Visits</span></td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">No non-visitors in selected period 🎉</td></tr>';
+}
+
+function filterNonVisitors(q) {
+  const rows=document.getElementById('nonvisitor-tbody').querySelectorAll('tr');
+  rows.forEach(r=>{ r.style.display=r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none'; });
+}
+
+// ──────────────────────────────────────────────────────────
+//  EMPLOYEE TABLE
+// ──────────────────────────────────────────────────────────
+const TAB_LABELS = {all:'All Employees',compliant:'WFO Compliant',limitedhours:'Limited Hours',partial:'Partial Compliant',monthly:'Monthly Compliant',exception:'Exception',noncompliant:'Non-Compliant',newjoiner:'New Joiners',attrition:'Attrition'};
+function switchEmpTab(tab,el) {
+  empTab=tab; empPage=1;
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('emp-tab-title').textContent=TAB_LABELS[tab];
+  renderEmpTable();
+}
+function empSort(key) {
+  if(empSortKey===key)empSortDir*=-1; else {empSortKey=key;empSortDir=1;}
+  renderEmpTable();
+}
+function renderEmpTable() {
+  if (!COMPUTED.length) return;
+  const search=document.getElementById('emp-search')?.value.toLowerCase()||'';
+  const data=getFilteredData();
+  let rows=data;
+  if(empTab!=='all') {
+    if(empTab==='newjoiner') rows=rows.filter(r=>r.isNewJoiner);
+    else if(empTab==='attrition') rows=rows.filter(r=>r.isAttrition);
+    else rows=rows.filter(r=>r.status===empTab);
+  }
+  if(search) rows=rows.filter(r=>r.name.toLowerCase().includes(search)||r.dept.toLowerCase().includes(search)||r.manager.toLowerCase().includes(search));
+  rows=[...rows].sort((a,b)=>{
+    let av=a[empSortKey]??'',bv=b[empSortKey]??'';
+    if(typeof av==='string'){av=av.toLowerCase();bv=bv.toLowerCase();}
+    return av<bv?-empSortDir:av>bv?empSortDir:0;
+  });
+  const total=rows.length;
+  const pages=Math.ceil(total/EMP_PAGE_SIZE)||1;
+  empPage=Math.min(empPage,pages);
+  const slice=rows.slice((empPage-1)*EMP_PAGE_SIZE,empPage*EMP_PAGE_SIZE);
+
+  const statusBadge=(s,exc)=>{
+    if(exc) return '<span class="badge badge-blue">🏷 Exception</span>';
+    const map={
+      compliant:    ['badge-green', '✅ WFO Compliant'],
+      limitedhours: ['badge-amber', '⏱ Limited Hours'],
+      partial:      ['badge-slate', '~ Partial Compliant'],
+      monthly:      ['badge-blue',  '📅 Monthly Compliant'],
+      noncompliant: ['badge-red',   '✕ Non-Compliant'],
+    };
+    const[cls,lbl]=map[s]||['badge-slate','Unknown'];
+    return `<span class="badge ${cls}">${lbl}</span>`;
+  };
+
+  const fmtDate = d => d ? new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+  document.getElementById('emp-tbody').innerHTML = slice.map(r=>`
+    <tr onclick="openEmpModal('${r.nameLower}')">
+      <td style="font-weight:500">${r.name}</td>
+      <td class="muted">${r.dept||'—'}</td>
+      <td>${r.subsol||'—'}</td>
+      <td>${r.manager||'—'}</td>
+      <td class="mono" style="font-size:11px">${fmtDate(r.doj)}</td>
+      <td class="mono" style="font-size:11px">${r.lwd ? fmtDate(r.lwd) : '—'}</td>
+      <td>${r.isNewJoiner ? '<span class="badge badge-green">🆕 Yes</span>' : '<span style="color:var(--text3);font-size:12px">—</span>'}</td>
+      <td>${r.isAttrition ? '<span class="badge badge-amber">🚪 Yes</span>' : '<span style="color:var(--text3);font-size:12px">—</span>'}</td>
+      <td class="mono">${r.totalVisits}</td>
+      <td class="mono">${r.mandatoryVisits}/${r.mandatoryDays}</td>
+      <td class="mono">${r.avgHours>0?r.avgHours.toFixed(1)+'h':'—'}</td>
+      <td>${statusBadge(r.status,r.isException)}</td>
+    </tr>`).join('') || '<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text3)">No records found.</td></tr>';
+
+  document.getElementById('emp-count-label').textContent=`Showing ${Math.min((empPage-1)*EMP_PAGE_SIZE+1,total)}–${Math.min(empPage*EMP_PAGE_SIZE,total)} of ${total}`;
+  const pag=document.getElementById('emp-pagination');
+  pag.innerHTML='';
+  for(let i=1;i<=pages;i++){
+    const b=document.createElement('button');
+    b.className='page-btn'+(i===empPage?' active':'');
+    b.textContent=i; b.onclick=(()=>{const p=i;return()=>{empPage=p;renderEmpTable();};})();
+    pag.appendChild(b);
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+//  EMPLOYEE MODAL
+// ──────────────────────────────────────────────────────────
+function openEmpModal(nk) {
+  const rows=COMPUTED.filter(r=>r.nameLower===nk);
+  if(!rows.length)return;
+  const e=rows[0];
+  document.getElementById('modal-emp-name').textContent=e.name;
+  document.getElementById('modal-emp-sub').textContent=`${e.dept||''}${e.dept&&e.manager?' · ':''}${e.manager?'Manager: '+e.manager:''}`;
+
+  const allAtt=[].concat(...rows.map(r=>r.attRows||[])).sort((a,b)=>a.date-b.date);
+  const statusSummary=rows.map(r=>`${MONTHS_SHORT[r.mo]} ${r.yr}: <strong>${r.status}</strong> (${r.mandatoryVisits}/${r.mandatoryDays} mandatory days)`).join(' | ');
+
+  document.getElementById('modal-emp-body').innerHTML=`
+    <div class="two-col" style="margin-bottom:16px">
+      <div>
+        <div class="info-row"><span class="info-label">Sub Solution</span><span class="info-val">${e.subsol||'—'}</span></div>
+        <div class="info-row"><span class="info-label">Manager</span><span class="info-val">${e.manager||'—'}</span></div>
+        <div class="info-row"><span class="info-label">Department</span><span class="info-val">${e.dept||'—'}</span></div>
+        <div class="info-row"><span class="info-label">Date of Joining</span><span class="info-val">${e.doj?new Date(e.doj).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—'}</span></div>
+        <div class="info-row"><span class="info-label">Last Working Day</span><span class="info-val">${e.lwd?'<span style="color:var(--amber);font-weight:600">'+new Date(e.lwd).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})+'</span>':'Active'}</span></div>
+      </div>
+      <div>
+        <div class="info-row"><span class="info-label">Total Months</span><span class="info-val">${rows.length}</span></div>
+        <div class="info-row"><span class="info-label">Total Days Visited</span><span class="info-val">${rows.reduce((a,r)=>a+r.totalVisits,0)}</span></div>
+        <div class="info-row"><span class="info-label">New Joiner</span><span class="info-val">${e.isNewJoiner?'<span class="badge badge-green">🆕 Yes</span>':'No'}</span></div>
+        <div class="info-row"><span class="info-label">Attrition</span><span class="info-val">${e.isAttrition?'<span class="badge badge-amber">🚪 Yes</span>':'No'}</span></div>
+        <div class="info-row"><span class="info-label">Exception</span><span class="info-val">${e.isException?'Yes — '+e.exceptionReason:'No'}</span></div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:12px">${statusSummary}</div>
+    <div class="section-header">Attendance Timeline</div>
+    <div class="timeline" style="max-height:280px;overflow-y:auto">
+      ${allAtt.length?allAtt.map(a=>{
+        const ok=a.hours>=8;
+        return `<div class="tl-item">
+          <div class="tl-date">${a.date.toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</div>
+          <div class="tl-hours">${a.hours>0?a.hours.toFixed(1)+' hrs':'—'}</div>
+          <div class="tl-status"><span class="badge ${ok?'badge-green':'badge-amber'}">${ok?'≥8h':'<8h'}</span></div>
+        </div>`;
+      }).join(''):'<div style="text-align:center;padding:20px;color:var(--text3)">No attendance records found.</div>'}
+    </div>`;
+  openModal('emp-modal');
+}
+
+// ──────────────────────────────────────────────────────────
+//  CALENDAR
+// ──────────────────────────────────────────────────────────
+function renderCalendar() {
+  if (!COMPUTED.length) return;
+  const yr=parseInt(document.getElementById('cal-year').value||new Date().getFullYear());
+  const mo=parseInt(document.getElementById('cal-month').value||new Date().getMonth());
+  const offKey=yr+'-'+mo;
+  const offDays=DATA.officeDays[offKey]||new Set();
+  const monthData=COMPUTED.filter(r=>r.yr===yr&&r.mo===mo);
+
+  // Build day attendance map
+  const dayMap = {}; // dateStr -> {count, total}
+  monthData.forEach(r=>r.attRows?.forEach(a=>{ const ds=a.dateStr; if(!dayMap[ds])dayMap[ds]={count:0,total:monthData.length,emps:[]}; dayMap[ds].count++; dayMap[ds].emps.push(r.name); }));
+
+  const firstDay=new Date(yr,mo,1).getDay();
+  const daysInMonth=new Date(yr,mo+1,0).getDate();
+  const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  let html=`<div class="cal-header"><div class="cal-title">${MONTHS_LONG[mo]} ${yr}</div>`;
+  const owInfo = DATA.officeWeeks?.[offKey];
+  if (owInfo) html += `<div style="font-size:12px;font-weight:600;color:var(--blue2);background:var(--blue-light);border:1px solid #BFDBFE;padding:4px 12px;border-radius:20px">📅 Co-working Week: ${owInfo.label}</div>`;
+  html += `</div>`;
+  html+=`<div class="cal-grid">`;
+  dayNames.forEach(d=>html+=`<div class="cal-day-name">${d}</div>`);
+  for(let i=0;i<firstDay;i++) html+=`<div class="cal-cell empty"></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const dt=new Date(yr,mo,d);
+    const ds=dt.toDateString();
+    const info=dayMap[ds];
+    const count=info?.count||0;
+    const total=monthData.length||1;
+    const pct=Math.round(count/total*100);
+    const isOff=offDays.has(ds);
+    const intensityCls=count===0?'hm-0':pct>75?'hm-4':pct>50?'hm-3':pct>25?'hm-2':'hm-1';
+    const weekendCls=dt.getDay()===0||dt.getDay()===6?'style="opacity:.5"':'';
+    html+=`<div class="cal-cell${isOff?' office-week':''}" ${weekendCls} onclick="openCalDay('${ds}',${yr},${mo},${d})">
+      <div class="cal-date">${d}</div>
+      ${count>0?`<div class="cal-count" style="color:${pct>75?'var(--green)':pct>40?'var(--amber)':'var(--red)'}">${count}</div><div class="cal-pct">${pct}%</div>`:'<div style="font-size:10px;color:var(--text3)">—</div>'}
+      ${isOff?'<div style="font-size:9px;color:var(--blue2);font-weight:700;margin-top:2px">📅 OW</div>':''}
+    </div>`;
+  }
+  html+=`</div>`;
+  document.getElementById('cal-grid-wrap').innerHTML=html;
+}
+
+function openCalDay(ds,yr,mo,d) {
+  const offKey=yr+'-'+mo;
+  const offDays=DATA.officeDays[offKey]||new Set();
+  const isOff=offDays.has(ds);
+  const monthData=COMPUTED.filter(r=>r.yr===yr&&r.mo===mo);
+  const visitors=monthData.filter(r=>r.attRows?.some(a=>a.dateStr===ds));
+  const dt=new Date(ds);
+  document.getElementById('cal-modal-title').textContent=dt.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(isOff?' 📅 Office Week Day':'');
+  document.getElementById('cal-modal-body').innerHTML=`
+    <div style="display:flex;gap:16px;margin-bottom:16px">
+      <div class="kpi-card blue" style="flex:1;padding:12px"><div class="kpi-label">Visitors</div><div class="kpi-val">${visitors.length}</div></div>
+      <div class="kpi-card green" style="flex:1;padding:12px"><div class="kpi-label">Attendance %</div><div class="kpi-val">${monthData.length?Math.round(visitors.length/monthData.length*100):0}%</div></div>
+    </div>
+    <div class="section-header">Employees who visited</div>
+    <div style="max-height:300px;overflow-y:auto">
+      ${visitors.length?visitors.map(e=>{
+        const att=e.attRows?.find(a=>a.dateStr===ds);
+        return `<div class="tl-item" onclick="openEmpModal('${e.nameLower}')" style="cursor:pointer">
+          <div style="flex:1;font-size:13px;font-weight:500">${e.name}</div>
+          <div class="tl-hours">${att?.hours>0?att.hours.toFixed(1)+'h':'—'}</div>
+          <span class="badge ${att?.hours>=8?'badge-green':'badge-amber'}">${att?.hours>=8?'≥8h':'<8h'}</span>
+        </div>`;
+      }).join(''):'<div style="text-align:center;padding:20px;color:var(--text3)">No visitors on this day.</div>'}
+    </div>`;
+  openModal('cal-modal');
+}
+
+// ──────────────────────────────────────────────────────────
+//  MANAGER VIEW
+// ──────────────────────────────────────────────────────────
+function populateManagerSelect() {
+  const mgrs=[...new Set(COMPUTED.map(r=>r.manager).filter(Boolean))].sort();
+  const sel=document.getElementById('mgr-select');
+  if(!sel)return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All Managers</option>';
+  mgrs.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o);});
+  if(cur)sel.value=cur;
+
+  // Populate mgr page filter dropdowns
+  const yrs=[...new Set(COMPUTED.map(r=>r.yr))].sort();
+  const mos=[...new Set(COMPUTED.map(r=>r.mo))].sort((a,b)=>a-b);
+  const subs=[...new Set(COMPUTED.map(r=>r.subsol).filter(Boolean))].sort();
+  const fill=(id,arr,toLabel)=>{
+    const s=document.getElementById(id); if(!s)return;
+    const c=s.value; s.innerHTML='<option value="all">All</option>';
+    arr.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=toLabel?toLabel(v):v;s.appendChild(o);});
+    if(c)s.value=c;
+  };
+  fill('mgr-f-year',yrs);
+  fill('mgr-f-month',mos,m=>MONTHS_LONG[m]);
+  fill('mgr-f-subsol',subs);
+}
+
+function resetMgrFilters(){
+  ['mgr-select','mgr-f-year','mgr-f-month','mgr-f-subsol','mgr-f-status'].forEach(id=>{
+    const el=document.getElementById(id); if(el){el.value=id==='mgr-select'?'':'all';}
+  });
+  renderManagerView();
+}
+
+function getMgrFilteredData(){
+  const mgr=document.getElementById('mgr-select')?.value||'';
+  const yr=document.getElementById('mgr-f-year')?.value||'all';
+  const mo=document.getElementById('mgr-f-month')?.value||'all';
+  const sub=document.getElementById('mgr-f-subsol')?.value||'all';
+  const st=document.getElementById('mgr-f-status')?.value||'all';
+  return COMPUTED.filter(r=>{
+    if(mgr&&r.manager!==mgr) return false;
+    if(yr!=='all'&&r.yr!==+yr) return false;
+    if(mo!=='all'&&r.mo!==+mo) return false;
+    if(sub!=='all'&&r.subsol!==sub) return false;
+    if(st!=='all'&&r.status!==st) return false;
+    return true;
+  });
+}
+
+function renderManagerView() {
+  const ct=document.getElementById('mgr-content');
+  const data=getMgrFilteredData();
+  if(!data.length){
+    ct.innerHTML='<div class="empty-state"><div class="empty-icon">🏢</div><div class="empty-title">No data for selected filters</div></div>';
+    return;
+  }
+
+  const emps=[...new Set(data.map(r=>r.nameLower))];
+  const teamSize=emps.length;
+  const comp    =data.filter(r=>r.status==='compliant'||r.status==='exception').length;
+  const limited =data.filter(r=>r.status==='limitedhours').length;
+  const partial =data.filter(r=>r.status==='partial').length;
+  const monthly =data.filter(r=>r.status==='monthly').length;
+  const noncomp =data.filter(r=>r.status==='noncompliant').length;
+  const exc     =data.filter(r=>r.status==='exception').length;
+
+  const mgrEmpMap={
+    all:data,
+    compliant:data.filter(r=>r.status==='compliant'||r.status==='exception'),
+    limitedhours:data.filter(r=>r.status==='limitedhours'),
+    partial:data.filter(r=>r.status==='partial'),
+    monthly:data.filter(r=>r.status==='monthly'),
+    noncompliant:data.filter(r=>r.status==='noncompliant'),
+  };
+
+  const needsAction=data.filter(r=>!['compliant','exception'].includes(r.status));
+
+  // ── Month-gap heatmap: employees × months ──
+  const allMonths=[...new Set(data.map(r=>r.yr+'-'+r.mo))].sort();
+  const allEmps=[...new Set(data.map(r=>r.nameLower))].sort();
+  const cellMap={};
+  data.forEach(r=>{cellMap[r.nameLower+'|'+r.yr+'-'+r.mo]=r;});
+
+  const STATUS_SHORT={compliant:'✅',limitedhours:'⏱',partial:'~',monthly:'📅',exception:'🏷',noncompliant:'✕'};
+  const STATUS_CLASS={compliant:'gap-compliant',limitedhours:'gap-limitedhours',partial:'gap-partial',monthly:'gap-monthly',exception:'gap-exception',noncompliant:'gap-noncompliant'};
+
+  const heatmapId='mgr-heatmap-'+Date.now();
+
+  ct.innerHTML=`
+    <div class="kpi-grid" style="grid-template-columns:repeat(7,1fr);margin-bottom:20px">
+      <div class="kpi-card blue" onclick="openDrawerWithList('All Team','${teamSize} employees','blue',${JSON.stringify(data.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Total Records</div><div class="kpi-val">${teamSize}</div><div class="kpi-sub">across selected filters</div></div>
+      <div class="kpi-card green" onclick="openDrawerWithList('WFO Compliant','${comp} employees','green',${JSON.stringify(mgrEmpMap.compliant.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">WFO Compliant</div><div class="kpi-val">${comp}</div></div>
+      <div class="kpi-card amber" onclick="openDrawerWithList('Limited Hours','${limited} employees','amber',${JSON.stringify(mgrEmpMap.limitedhours.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Limited Hours</div><div class="kpi-val">${limited}</div></div>
+      <div class="kpi-card slate" onclick="openDrawerWithList('Partial Compliant','${partial} employees','slate',${JSON.stringify(mgrEmpMap.partial.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Partial</div><div class="kpi-val">${partial}</div></div>
+      <div class="kpi-card blue" onclick="openDrawerWithList('Monthly Compliant','${monthly} employees','blue',${JSON.stringify(mgrEmpMap.monthly.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Monthly Compliant</div><div class="kpi-val">${monthly}</div></div>
+      <div class="kpi-card blue" onclick="openDrawerWithList('Exception','${exc} employees','blue',${JSON.stringify(mgrEmpMap.all.filter(r=>r.status==='exception').map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Exception</div><div class="kpi-val">${exc}</div></div>
+      <div class="kpi-card red" onclick="openDrawerWithList('Non-Compliant','${noncomp} employees','red',${JSON.stringify(mgrEmpMap.noncompliant.map(r=>({name:r.name,dept:r.dept,manager:r.manager,subsol:r.subsol,status:r.status})))})">
+        <div class="kpi-label">Non-Compliant</div><div class="kpi-val">${noncomp}</div></div>
+    </div>
+
+    <!-- Month-gap heatmap -->
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="chart-title">📆 Employee × Month Compliance Heatmap</div>
+      <div class="chart-sub" style="margin-bottom:14px">Each cell shows compliance status per employee per month. Click any cell to open employee profile.</div>
+      <div style="overflow-x:auto">
+        <table style="border-collapse:separate;border-spacing:3px;font-size:11px;min-width:max-content">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text3);font-weight:600;white-space:nowrap;position:sticky;left:0;background:var(--surface);z-index:2">Employee</th>
+              <th style="text-align:left;padding:4px 6px;font-size:10px;color:var(--text3);font-weight:600;white-space:nowrap">Manager</th>
+              ${allMonths.map(mk=>{const[y,m]=mk.split('-');return`<th style="text-align:center;padding:4px 6px;font-size:10px;color:var(--text3);font-weight:600;white-space:nowrap">${MONTHS_SHORT[+m]}<br><span style="font-size:9px">${y}</span></th>`;}).join('')}
+              <th style="text-align:center;padding:4px 8px;font-size:10px;color:var(--text3);font-weight:600">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${allEmps.map(nk=>{
+              const sample=data.find(r=>r.nameLower===nk);
+              if(!sample)return'';
+              const monthCells=allMonths.map(mk=>{
+                const row=cellMap[nk+'|'+mk];
+                if(!row)return`<td><div class="gap-cell gap-inactive" style="width:44px;height:28px" title="Not active">–</div></td>`;
+                const cls=STATUS_CLASS[row.status]||'gap-partial';
+                const icon=STATUS_SHORT[row.status]||'?';
+                const tip=`${sample.name} | ${MONTHS_LONG[row.mo]} ${row.yr} | ${row.status} | Visits:${row.totalVisits} Hrs:${row.avgHours>0?row.avgHours.toFixed(1):'—'}`;
+                return`<td><div class="gap-cell ${cls}" style="width:44px;height:28px" title="${tip}" onclick="openEmpModal('${nk}')">${icon}</div></td>`;
+              }).join('');
+              const empRows=allMonths.map(mk=>cellMap[nk+'|'+mk]).filter(Boolean);
+              const score=empRows.length?Math.round(empRows.filter(r=>r.status==='compliant'||r.status==='exception').length/empRows.length*100):0;
+              const scoreColor=score>=80?'var(--green)':score>=50?'var(--amber)':'var(--red)';
+              return`<tr>
+                <td style="padding:3px 8px;font-weight:600;font-size:12px;color:var(--text);white-space:nowrap;position:sticky;left:0;background:var(--surface);z-index:1">${sample.name}</td>
+                <td style="padding:3px 6px;font-size:11px;color:var(--text3);white-space:nowrap">${sample.manager||'—'}</td>
+                ${monthCells}
+                <td style="padding:3px 8px;text-align:center"><span style="font-size:12px;font-weight:700;color:${scoreColor}">${score}%</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <!-- Legend -->
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        ${[['gap-compliant','✅ WFO Compliant'],['gap-limitedhours','⏱ Limited Hours'],['gap-partial','~ Partial'],['gap-monthly','📅 Monthly'],['gap-exception','🏷 Exception'],['gap-noncompliant','✕ Non-Compliant'],['gap-inactive','– Inactive']].map(([cls,lbl])=>`<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)"><span class="gap-cell ${cls}" style="width:20px;height:16px;pointer-events:none"></span>${lbl}</span>`).join('')}
+      </div>
+    </div>
+
+    <!-- Needs attention table -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">⚠️ Employees Needing Attention</span>
+        <span style="font-size:12px;color:var(--text3);margin-left:8px">${needsAction.length} record(s)</span>
+      </div>
+      <div class="scroll-x"><table>
+        <thead><tr><th>Employee</th><th>Manager</th><th>Sub Solution</th><th>Month</th><th>Total Days</th><th>WFO Hrs</th><th>Avg Hrs</th><th>Status</th></tr></thead>
+        <tbody>${needsAction.length?needsAction.map(r=>{
+          const sb={limitedhours:['badge-amber','⏱ Limited Hours'],partial:['badge-slate','~ Partial'],monthly:['badge-blue','📅 Monthly'],noncompliant:['badge-red','✕ Non-Compliant']};
+          const[bc,bl]=(sb[r.status]||['badge-slate','Unknown']);
+          return`<tr onclick="openEmpModal('${r.nameLower}')" style="cursor:pointer">
+            <td style="font-weight:500">${r.name}</td>
+            <td style="color:var(--text3)">${r.manager||'—'}</td>
+            <td>${r.subsol||'—'}</td>
+            <td class="mono">${MONTHS_SHORT[r.mo]} ${r.yr}</td>
+            <td class="mono">${r.totalVisits}</td>
+            <td class="mono">${r.wfoTotalHours>0?r.wfoTotalHours.toFixed(1)+'h':'—'}</td>
+            <td class="mono">${r.avgHours>0?r.avgHours.toFixed(1)+'h':'—'}</td>
+            <td><span class="badge ${bc}">${bl}</span></td>
+          </tr>`;
+        }).join(''):'<tr><td colspan="8" style="text-align:center;padding:16px;color:var(--text3)">All records are compliant 🎉</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+}
+
+// ──────────────────────────────────────────────────────────
+//  SUB SOLUTION
+// ──────────────────────────────────────────────────────────
+function populateSubsolFilters() {
+  const yrs=[...new Set(COMPUTED.map(r=>r.yr))].sort();
+  const mos=[...new Set(COMPUTED.map(r=>r.mo))].sort((a,b)=>a-b);
+  const subs=[...new Set(COMPUTED.map(r=>r.subsol).filter(Boolean))].sort();
+  const mgrs=[...new Set(COMPUTED.map(r=>r.manager).filter(Boolean))].sort();
+  const fill=(id,arr,toLabel)=>{
+    const s=document.getElementById(id); if(!s)return;
+    const c=s.value; s.innerHTML='<option value="all">All</option>';
+    arr.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=toLabel?toLabel(v):v;s.appendChild(o);});
+    if(c)s.value=c;
+  };
+  fill('sub-f-year',yrs);
+  fill('sub-f-month',mos,m=>MONTHS_LONG[m]);
+  fill('sub-f-subsol',subs);
+  fill('sub-f-mgr',mgrs);
+}
+
+function resetSubFilters(){
+  ['sub-f-subsol','sub-f-year','sub-f-month','sub-f-mgr','sub-f-status'].forEach(id=>{
+    const el=document.getElementById(id); if(el)el.value='all';
+  });
+  renderSubSolution();
+}
+
+function getSubFilteredData(){
+  const sub=document.getElementById('sub-f-subsol')?.value||'all';
+  const yr=document.getElementById('sub-f-year')?.value||'all';
+  const mo=document.getElementById('sub-f-month')?.value||'all';
+  const mgr=document.getElementById('sub-f-mgr')?.value||'all';
+  const st=document.getElementById('sub-f-status')?.value||'all';
+  return COMPUTED.filter(r=>{
+    if(sub!=='all'&&r.subsol!==sub) return false;
+    if(yr!=='all'&&r.yr!==+yr) return false;
+    if(mo!=='all'&&r.mo!==+mo) return false;
+    if(mgr!=='all'&&r.manager!==mgr) return false;
+    if(st!=='all'&&r.status!==st) return false;
+    return true;
+  });
+}
+
+function renderSubSolution() {
+  const filteredData=getSubFilteredData();
+  const subMap={};
+  filteredData.forEach(r=>{
+    const s=r.subsol||'Unassigned';
+    if(!subMap[s])subMap[s]={name:s,total:0,comp:0,lim:0,partial:0,monthly:0,exc:0,noncomp:0,empsByStatus:{}};
+    subMap[s].total++;
+    const st=r.status;
+    if(st==='compliant') subMap[s].comp++;
+    else if(st==='limitedhours') subMap[s].lim++;
+    else if(st==='partial') subMap[s].partial++;
+    else if(st==='monthly') subMap[s].monthly++;
+    else if(st==='exception') subMap[s].exc++;
+    else subMap[s].noncomp++;
+    if(!subMap[s].empsByStatus[st]) subMap[s].empsByStatus[st]=[];
+    subMap[s].empsByStatus[st].push(r);
+  });
+  const rows=Object.values(subMap).sort((a,b)=>(b.comp+b.exc)/b.total-(a.comp+a.exc)/a.total);
+  const statCols=[
+    {key:'comp',   label:'✅ WFO Compliant',      color:'var(--green)',  sk:'compliant'},
+    {key:'lim',    label:'⏱ Limited Hours',        color:'var(--amber)',  sk:'limitedhours'},
+    {key:'partial',label:'~ Partial Compliant',    color:'var(--slate)',  sk:'partial'},
+    {key:'monthly',label:'📅 Monthly Compliant',   color:'var(--blue2)', sk:'monthly'},
+    {key:'exc',    label:'🏷 Exception',           color:'var(--blue2)', sk:'exception'},
+    {key:'noncomp',label:'✕ Non-Compliant',        color:'var(--red)',   sk:'noncompliant'},
+  ];
+
+  // Employee × Month heatmap for subsol
+  const allMonths=[...new Set(filteredData.map(r=>r.yr+'-'+r.mo))].sort();
+  const allEmps=[...new Set(filteredData.map(r=>r.nameLower))].sort();
+  const cellMap={};
+  filteredData.forEach(r=>{cellMap[r.nameLower+'|'+r.yr+'-'+r.mo]=r;});
+  const STATUS_SHORT={compliant:'✅',limitedhours:'⏱',partial:'~',monthly:'📅',exception:'🏷',noncompliant:'✕'};
+  const STATUS_CLASS={compliant:'gap-compliant',limitedhours:'gap-limitedhours',partial:'gap-partial',monthly:'gap-monthly',exception:'gap-exception',noncompliant:'gap-noncompliant'};
+
+  document.getElementById('subsol-content').innerHTML=`
+    <div style="font-size:12px;color:var(--text3);margin-bottom:14px">💡 Click counts in the table to see employees · Click heatmap cells to open employee profile</div>
+
+    <!-- Ranking table -->
+    <div class="table-wrap" style="margin-bottom:20px">
+      <div class="table-header"><span class="table-title">Sub Solution Compliance Ranking</span><span style="font-size:12px;color:var(--text3);margin-left:8px">${filteredData.length} records</span></div>
+      <div class="scroll-x"><table>
+        <thead><tr><th>Rank</th><th>Sub Solution</th><th>Total</th>${statCols.map(c=>`<th style="color:${c.color}">${c.label}</th>`).join('')}<th>Compliance Rate</th></tr></thead>
+        <tbody>${rows.map((r,i)=>{
+          const pct=r.total?Math.round((r.comp+r.exc)/r.total*100):0;
+          return`<tr>
+            <td class="mono">#${i+1}</td>
+            <td style="font-weight:600">${r.name}</td>
+            <td class="mono">${r.total}</td>
+            ${statCols.map(c=>`<td class="mono" style="color:${c.color};cursor:pointer;text-decoration:underline dotted" onclick="openDrawerWithList('${r.name} · ${c.label}','${r[c.key]} employees','${c.color.replace('var(--','').replace(')','')}',(window._subsolDeepMap&&window._subsolDeepMap['${r.name}']&&window._subsolDeepMap['${r.name}'].empsByStatus['${c.sk}'])||[])" title="Click to see employees">${r[c.key]}</td>`).join('')}
+            <td><div style="display:flex;align-items:center;gap:8px">
+              <div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;min-width:60px"><div style="height:100%;width:${pct}%;background:${pct>=80?'var(--green2)':pct>=50?'var(--amber)':'var(--red2)'};border-radius:3px"></div></div>
+              <span style="font-size:12px;font-weight:600;color:${pct>=80?'var(--green)':pct>=50?'var(--amber)':'var(--red)'}">${pct}%</span>
+            </div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>
+
+    <!-- Employee × Month heatmap -->
+    <div class="chart-card">
+      <div class="chart-title">📆 Employee × Month Compliance Heatmap</div>
+      <div class="chart-sub" style="margin-bottom:14px">Each cell shows compliance status per employee per month. Quickly spot who is missing which months.</div>
+      <div style="overflow-x:auto">
+        <table style="border-collapse:separate;border-spacing:3px;font-size:11px;min-width:max-content">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:4px 8px;font-size:11px;color:var(--text3);font-weight:600;white-space:nowrap;position:sticky;left:0;background:var(--surface);z-index:2">Employee</th>
+              <th style="text-align:left;padding:4px 6px;font-size:10px;color:var(--text3);font-weight:600;white-space:nowrap">Sub Sol</th>
+              <th style="text-align:left;padding:4px 6px;font-size:10px;color:var(--text3);font-weight:600;white-space:nowrap">Manager</th>
+              ${allMonths.map(mk=>{const[y,m]=mk.split('-');return`<th style="text-align:center;padding:4px 6px;font-size:10px;color:var(--text3);font-weight:600;white-space:nowrap">${MONTHS_SHORT[+m]}<br><span style="font-size:9px">${y}</span></th>`;}).join('')}
+              <th style="text-align:center;padding:4px 8px;font-size:10px;color:var(--text3);font-weight:600">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${allEmps.map(nk=>{
+              const sample=filteredData.find(r=>r.nameLower===nk);
+              if(!sample)return'';
+              const monthCells=allMonths.map(mk=>{
+                const row=cellMap[nk+'|'+mk];
+                if(!row)return`<td><div class="gap-cell gap-inactive" style="width:44px;height:28px" title="Not active">–</div></td>`;
+                const cls=STATUS_CLASS[row.status]||'gap-partial';
+                const icon=STATUS_SHORT[row.status]||'?';
+                const tip=`${sample.name} | ${MONTHS_LONG[row.mo]} ${row.yr} | ${row.status} | Visits:${row.totalVisits} WFO hrs:${row.wfoTotalHours>0?row.wfoTotalHours.toFixed(1):'—'}`;
+                return`<td><div class="gap-cell ${cls}" style="width:44px;height:28px" title="${tip}" onclick="openEmpModal('${nk}')">${icon}</div></td>`;
+              }).join('');
+              const empRows=allMonths.map(mk=>cellMap[nk+'|'+mk]).filter(Boolean);
+              const score=empRows.length?Math.round(empRows.filter(r=>r.status==='compliant'||r.status==='exception').length/empRows.length*100):0;
+              const scoreColor=score>=80?'var(--green)':score>=50?'var(--amber)':'var(--red)';
+              return`<tr>
+                <td style="padding:3px 8px;font-weight:600;font-size:12px;color:var(--text);white-space:nowrap;position:sticky;left:0;background:var(--surface);z-index:1">${sample.name}</td>
+                <td style="padding:3px 6px;font-size:11px;color:var(--text3);white-space:nowrap">${sample.subsol||'—'}</td>
+                <td style="padding:3px 6px;font-size:11px;color:var(--text3);white-space:nowrap">${sample.manager||'—'}</td>
+                ${monthCells}
+                <td style="padding:3px 8px;text-align:center"><span style="font-size:12px;font-weight:700;color:${scoreColor}">${score}%</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <!-- Legend -->
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        ${[['gap-compliant','✅ WFO Compliant'],['gap-limitedhours','⏱ Limited Hours'],['gap-partial','~ Partial'],['gap-monthly','📅 Monthly'],['gap-exception','🏷 Exception'],['gap-noncompliant','✕ Non-Compliant'],['gap-inactive','– Inactive']].map(([cls,lbl])=>`<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)"><span class="gap-cell ${cls}" style="width:20px;height:16px;pointer-events:none"></span>${lbl}</span>`).join('')}
+      </div>
+    </div>`;
+  window._subsolDeepMap=subMap;
+}
+
+// ──────────────────────────────────────────────────────────
+//  EXCEPTIONS
+// ──────────────────────────────────────────────────────────
+
+// Populate employee dropdown from master sheet
+function populateExcEmpDropdown() {
+  const sel = document.getElementById('exc-emp-sel');
+  if (!sel) return;
+  const names = DATA.employees.length
+    ? DATA.employees.map(e=>e.name).filter(Boolean).sort()
+    : (state.em||[]).map(r=>String(getF(r,'employeename','empname','name','Name','EmpName')||'').trim()).filter(Boolean).sort();
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Select employee —</option>';
+  names.forEach(n => { const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
+  if (cur) sel.value = cur;
+
+  // Populate year dropdown from attendance/office data
+  const yrSel = document.getElementById('exc-year-sel');
+  if (yrSel) {
+    const years = COMPUTED.length
+      ? [...new Set(COMPUTED.map(r=>r.yr))].sort()
+      : [new Date().getFullYear(), new Date().getFullYear()-1];
+    const curYr = yrSel.value;
+    yrSel.innerHTML = '';
+    years.forEach(y => { const o=document.createElement('option'); o.value=y; o.textContent=y; yrSel.appendChild(o); });
+    if (curYr) yrSel.value = curYr;
+    else yrSel.value = years[years.length-1] || new Date().getFullYear();
+  }
+
+  // Show/hide the "no master" notice
+  const notice = document.getElementById('exc-no-master');
+  if (notice) notice.style.display = names.length ? 'none' : 'block';
+}
+
+function addExceptionFromForm() {
+  const name = document.getElementById('exc-emp-sel').value;
+  const month = parseInt(document.getElementById('exc-month-sel').value);
+  const year = parseInt(document.getElementById('exc-year-sel').value);
+  const reason = document.getElementById('exc-reason-sel').value;
+  const notes = document.getElementById('exc-notes-inp').value.trim();
+  if (!name) { alert('Please select an employee.'); return; }
+  // Prevent duplicates
+  const dup = EXCEPTIONS.find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.month===month&&e.year===year);
+  if (dup) { alert(`${name} already has an exception for ${MONTHS_LONG[month]} ${year}.`); return; }
+  EXCEPTIONS.push({name, month, year, reason, notes});
+  renderExceptions();
+  // Reset form
+  document.getElementById('exc-emp-sel').value='';
+  document.getElementById('exc-notes-inp').value='';
+}
+
+function renderExceptions() {
+  const tbody=document.getElementById('exc-tbody');
+  const REASONS=['Offsite','Medical Issue','Approved Exception','Training / L&D','Client Visit','Travel'];
+  if (!EXCEPTIONS.length) {
+    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3);font-size:13px">No exceptions added yet. Use the form above to add exceptions.</td></tr>';
+  } else {
+    tbody.innerHTML=EXCEPTIONS.map((e,i)=>`<tr>
+      <td style="font-weight:500">${e.name}</td>
+      <td>${MONTHS_LONG[e.month]||e.month}</td>
+      <td class="mono">${e.year}</td>
+      <td><select class="exc-select" onchange="EXCEPTIONS[${i}].reason=this.value">${REASONS.map(r=>`<option ${e.reason===r?'selected':''}>${r}</option>`).join('')}</select></td>
+      <td><input style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:5px;width:160px" value="${e.notes||''}" oninput="EXCEPTIONS[${i}].notes=this.value" placeholder="Optional notes"></td>
+      <td><button class="exc-del" onclick="removeException(${i})">✕</button></td>
+    </tr>`).join('');
+  }
+  document.getElementById('exc-count').textContent=EXCEPTIONS.length+' exception'+(EXCEPTIONS.length!==1?'s':'');
+}
+
+function removeException(i) { EXCEPTIONS.splice(i,1); renderExceptions(); }
+function clearAllExceptions() { if(EXCEPTIONS.length&&confirm('Clear all '+EXCEPTIONS.length+' exceptions?')){EXCEPTIONS=[];renderExceptions();} }
+
+function handleExcDrop(ev) {
+  const file = ev.dataTransfer.files[0];
+  if (file) { const dt=new DataTransfer(); dt.items.add(file); document.getElementById('f-exc').files=dt.files; uploadExceptions({target:{files:[file]}}); }
+}
+
+function uploadExceptions(ev) {
+  const file=ev.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:'array'});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+    let added=0;
+    rows.forEach(r=>{
+      const name=String(getF(r,'employeename','empname','name','Name','Employee Name')||'').trim();
+      const mo=String(getF(r,'month','Month')||'').trim();
+      const yr=parseInt(getF(r,'year','Year')||new Date().getFullYear());
+      const reason=String(getF(r,'reason','Reason')||'Approved Exception').trim();
+      const notes=String(getF(r,'notes','Notes')||'').trim();
+      const moIdx=MONTHS_LONG.findIndex(m=>m.toLowerCase().startsWith(mo.slice(0,3).toLowerCase()));
+      const moFinal=moIdx>=0?moIdx:MONTHS_SHORT.findIndex(m=>m.toLowerCase()===mo.slice(0,3).toLowerCase());
+      if(name&&moFinal>=0){
+        const dup=EXCEPTIONS.find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.month===moFinal&&e.year===yr);
+        if(!dup){EXCEPTIONS.push({name,month:moFinal,year:yr,reason,notes});added++;}
+      }
+    });
+    const statusEl=document.getElementById('exc-upload-status');
+    if(statusEl) statusEl.textContent=added>0?'✓ '+added+' exception(s) imported':'No new rows added (duplicates skipped or format mismatch)';
+    renderExceptions();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function downloadExcTemplate() {
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Employee Name','Month','Year','Reason','Notes'],
+    ['Priya Sharma','Jan','2025','Offsite','Client visit to Mumbai'],
+    ['Rahul Verma','Feb','2025','Medical Issue',''],
+    ['Anita Singh','Mar','2025','Approved Exception','WFH approval from HR'],
+  ]);
+  ws['!cols']=[{wch:22},{wch:10},{wch:8},{wch:22},{wch:30}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Exceptions');
+  XLSX.writeFile(wb,'exception_template.xlsx');
+}
+
+// ──────────────────────────────────────────────────────────
+//  MODALS / LOADER
+// ──────────────────────────────────────────────────────────
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');}));
+function showLoader(msg='Processing…'){document.getElementById('loader-text').textContent=msg;document.getElementById('loader').classList.add('open');}
+function hideLoader(){document.getElementById('loader').classList.remove('open');}
+
+// ──────────────────────────────────────────────────────────
+//  EXPORT
+// ──────────────────────────────────────────────────────────
+function exportExcel() {
+  if(!COMPUTED.length){alert('No data to export. Process files first.');return;}
+  const fmtD = d => d ? new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '';
+  const data=getFilteredData().map(r=>({
+    'Employee':r.name,'Department':r.dept,'Sub Solution':r.subsol,'Manager':r.manager,
+    'Date of Joining':fmtD(r.doj),'Last Working Day':r.lwd?fmtD(r.lwd):'Active',
+    'New Joiner':r.isNewJoiner?'Yes':'No','Attrition':r.isAttrition?'Yes':'No',
+    'Year':r.yr,'Month':MONTHS_LONG[r.mo],
+    'Total Visits':r.totalVisits,
+    'Mandatory Days (Full ≥8h)':r.mandatoryFull||0,
+    'Mandatory Days (Partial <8h)':r.mandatoryPartial||0,
+    'Total Mandatory Days':r.mandatoryDays,
+    'Days ≥8h in Month':r.days8Plus,
+    'Monthly Compliant (≥5 days)':r.monthlyCompliant?'Yes':'No',
+    'Avg Hours':r.avgHours>0?r.avgHours.toFixed(1):'—',
+    'Exception':r.isException?r.exceptionReason:'No',
+    'Status':r.status
+  }));
+  const ws=XLSX.utils.json_to_sheet(data);
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Compliance');
+  XLSX.writeFile(wb,'office_compliance_export.xlsx');
+}
+function exportPDF() { window.print(); }
+
+// ──────────────────────────────────────────────────────────
+//  DEMO DATA
+// ──────────────────────────────────────────────────────────
+function loadDemoData() {
+  showLoader('Generating demo data…');
+  setTimeout(()=>{
+    const empMaster=[
+      // LWD blank = still active. LWD set = left the org.
+      {Name:'Priya Sharma',  DateOfJoining:'2022-01-15', LWD:'',           ReportingManager:'Aakash Nair', SubSolution:'Analytics'},
+      {Name:'Rahul Verma',   DateOfJoining:'2021-06-01', LWD:'',           ReportingManager:'Aakash Nair', SubSolution:'Analytics'},
+      {Name:'Anita Singh',   DateOfJoining:'2023-03-20', LWD:'',           ReportingManager:'Deepa Menon', SubSolution:'Strategy'},
+      {Name:'Karan Mehta',   DateOfJoining:'2020-09-10', LWD:'',           ReportingManager:'Deepa Menon', SubSolution:'Strategy'},
+      {Name:'Sunita Patel',  DateOfJoining:'2022-11-05', LWD:'2025-02-28', ReportingManager:'Ravi Kumar',  SubSolution:'Operations'},  // left Feb
+      {Name:'Deepak Joshi',  DateOfJoining:'2021-01-20', LWD:'',           ReportingManager:'Aakash Nair', SubSolution:'Analytics'},
+      {Name:'Meera Nair',    DateOfJoining:'2023-07-01', LWD:'',           ReportingManager:'Deepa Menon', SubSolution:'Strategy'},
+      {Name:'Arun Kumar',    DateOfJoining:'2019-05-15', LWD:'',           ReportingManager:'Ravi Kumar',  SubSolution:'Operations'},
+      {Name:'Pooja Gupta',   DateOfJoining:'2022-08-30', LWD:'2025-03-31', ReportingManager:'Ravi Kumar',  SubSolution:'Operations'},  // left Mar
+      {Name:'Vikram Rao',    DateOfJoining:'2020-12-01', LWD:'',           ReportingManager:'Deepa Menon', SubSolution:'Strategy'},
+      {Name:'Sonal Desai',   DateOfJoining:'2021-04-10', LWD:'',           ReportingManager:'Aakash Nair', SubSolution:'Analytics'},
+      {Name:'Nitin Bose',    DateOfJoining:'2023-01-15', LWD:'',           ReportingManager:'Ravi Kumar',  SubSolution:'Operations'},
+      {Name:'Kavita Iyer',   DateOfJoining:'2025-03-10', LWD:'',           ReportingManager:'Aakash Nair', SubSolution:'Analytics'},   // new joiner Mar
+      {Name:'Suresh Pillai', DateOfJoining:'2020-07-01', LWD:'',           ReportingManager:'Deepa Menon', SubSolution:'Strategy'},
+      {Name:'Nisha Tiwari',  DateOfJoining:'2025-04-22', LWD:'',           ReportingManager:'Ravi Kumar',  SubSolution:'Operations'},   // new joiner Apr
+    ];
+    // Office weeks: 3rd week each month — new format: Year|Month|Day1..Day5
+    const officeFile=[
+      {Year:2025,Month:'Jan',Day1:'2025-01-20',Day2:'2025-01-21',Day3:'2025-01-22',Day4:'2025-01-23',Day5:'2025-01-24'},
+      {Year:2025,Month:'Feb',Day1:'2025-02-17',Day2:'2025-02-18',Day3:'2025-02-19',Day4:'2025-02-20',Day5:'2025-02-21'},
+      {Year:2025,Month:'Mar',Day1:'2025-03-17',Day2:'2025-03-18',Day3:'2025-03-19',Day4:'2025-03-20',Day5:'2025-03-21'},
+      {Year:2025,Month:'Apr',Day1:'2025-04-14',Day2:'2025-04-15',Day3:'2025-04-16',Day4:'2025-04-17',Day5:'2025-04-18'},
+      {Year:2025,Month:'May',Day1:'2025-05-19',Day2:'2025-05-20',Day3:'2025-05-21',Day4:'2025-05-22',Day5:'2025-05-23'},
+    ];
+    // Generate attendance
+    const attLog=[];
+    const months=[{yr:2025,mo:0,offWk:['2025-01-20','2025-01-21','2025-01-22','2025-01-23','2025-01-24']},{yr:2025,mo:1,offWk:['2025-02-17','2025-02-18','2025-02-19','2025-02-20','2025-02-21']},{yr:2025,mo:2,offWk:['2025-03-17','2025-03-18','2025-03-19','2025-03-20','2025-03-21']},{yr:2025,mo:3,offWk:['2025-04-14','2025-04-15','2025-04-16','2025-04-17','2025-04-18']},{yr:2025,mo:4,offWk:['2025-05-19','2025-05-20','2025-05-21','2025-05-22','2025-05-23']}];
+    const patterns=['full','full','none','partial','partial','full','none','full','partial','full','none','partial','full','partial','none'];
+    const depts=['Technology','Technology','HR','Finance','Operations','Technology','Finance','Operations','HR','Finance','Technology','Operations','Technology','Finance','Operations'];
+    empMaster.forEach((e,ei)=>{
+      months.forEach(({yr,mo,offWk})=>{
+        const pat=patterns[ei%(patterns.length)];
+        let days=[];
+        if(pat==='full') days=[...offWk];
+        else if(pat==='partial') days=offWk.slice(0,2+Math.floor(Math.random()*2));
+        else days=[];
+        // add some extra non-office-week days
+        if(Math.random()>0.5){const extra=new Date(yr,mo,1+Math.floor(Math.random()*10));days.push(extra.toISOString().slice(0,10));}
+        days.forEach(d=>{
+          const hrs=pat==='full'?8+Math.random()*2:6+Math.random()*3;
+          const fin=9+Math.random();
+          attLog.push({EmpName:e.Name,Department:depts[ei],Date:d,First:(fin<10?'0':'')+fin.toFixed(0)+':00',Last:String(Math.round(fin+hrs)).padStart(2,'0')+':00'});
+        });
+      });
+    });
+    state.ow=officeFile; state.em=empMaster; state.att=attLog;
+    ['ow','em','att'].forEach((k,i)=>{document.getElementById('card-'+k).classList.add('loaded');document.getElementById('fn-'+k).textContent='✓ demo_'+['office_weeks','employees','attendance'][i]+'.xlsx';});
+    checkUploadReady();
+    hideLoader();
+    showStatus('Demo data loaded. Click "Process & Generate Dashboard".','success');
+  },200);
+}
+
+// ──────────────────────────────────────────────────────────
+//  DRAWER — right sidebar for KPI drilldowns
+// ──────────────────────────────────────────────────────────
+let _drawerAllData = [];
+
+const DRAWER_COLORS = {
+  green:'#10B981', amber:'#F59E0B', red:'#EF4444', blue:'#3B82F6',
+  slate:'#94A3B8', navy:'#0F1F3D'
+};
+const STATUS_BADGE_MAP = {
+  compliant:    ['#10B981','✅ WFO Compliant'],
+  limitedhours: ['#F59E0B','⏱ Limited Hours'],
+  partial:      ['#94A3B8','~ Partial Compliant'],
+  monthly:      ['#60A5FA','📅 Monthly Compliant'],
+  exception:    ['#3B82F6','🏷 Exception'],
+  noncompliant: ['#EF4444','✕ Non-Compliant'],
+};
+
+function openDrawerForStatus(statusKey, label, colorClass) {
+  let people = [];
+  if (statusKey === 'newjoiner') {
+    people = (window._drawerEmpMap?.all||[]).filter(e => e.isNewJoiner||false);
+  } else if (statusKey === 'attrition') {
+    people = (window._drawerEmpMap?.all||[]).filter(e => e.isAttrition||false);
+  } else if (statusKey === 'all') {
+    people = window._drawerEmpMap?.all || [];
+  } else {
+    people = window._drawerEmpMap?.[statusKey] || [];
+  }
+  const color = DRAWER_COLORS[colorClass] || '#3B82F6';
+  openDrawerWithList(label, people.length + ' employees', colorClass, people);
+}
+
+function openDrawerWithList(title, badgeText, colorClass, people) {
+  _drawerAllData = people;
+  document.getElementById('drawer-title').textContent = title;
+  const badge = document.getElementById('drawer-badge');
+  const color = DRAWER_COLORS[colorClass] || colorClass || '#3B82F6';
+  badge.textContent = badgeText;
+  badge.style.background = color + '22';
+  badge.style.color = color;
+  document.getElementById('drawer-search').value = '';
+  renderDrawerList(people);
+  document.getElementById('kpi-drawer').classList.add('open');
+  document.getElementById('drawer-overlay').classList.add('open');
+}
+
+function renderDrawerList(people) {
+  const list = document.getElementById('drawer-list');
+  if (!people.length) {
+    list.innerHTML = '<div class="drawer-empty">No employees in this category.</div>';
+    return;
+  }
+  list.innerHTML = people.map(e => {
+    const initials = (e.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const [bc, bl] = STATUS_BADGE_MAP[e.status] || ['#94A3B8', e.status||'—'];
+    const avatarColor = ['#10B981','#3B82F6','#F59E0B','#8B5CF6','#EF4444','#EC4899'][
+      (e.name||'').charCodeAt(0) % 6
+    ];
+    return `<div class="drawer-emp-row" onclick="closeDrawer();setTimeout(()=>openEmpModal('${(e.name||e.nameLower||'').toLowerCase()}'),200)">
+      <div class="drawer-emp-avatar" style="background:${avatarColor}">${initials}</div>
+      <div style="flex:1;min-width:0">
+        <div class="drawer-emp-name">${e.name||'—'}</div>
+        <div class="drawer-emp-sub">${[e.dept,e.manager].filter(Boolean).join(' · ')||'—'}</div>
+      </div>
+      <span class="badge" style="background:${bc}22;color:${bc};font-size:10px;padding:2px 7px;flex-shrink:0">${bl}</span>
+    </div>`;
+  }).join('');
+}
+
+function filterDrawer() {
+  const q = document.getElementById('drawer-search').value.toLowerCase();
+  const filtered = q
+    ? _drawerAllData.filter(e =>
+        (e.name||'').toLowerCase().includes(q) ||
+        (e.dept||'').toLowerCase().includes(q) ||
+        (e.manager||'').toLowerCase().includes(q) ||
+        (e.subsol||'').toLowerCase().includes(q))
+    : _drawerAllData;
+  renderDrawerList(filtered);
+}
+
+function closeDrawer() {
+  document.getElementById('kpi-drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').classList.remove('open');
+}
+
+// ──────────────────────────────────────────────────────────
+
+// Init exceptions render
+renderExceptions();
+</script>
+</body>
+</html>
